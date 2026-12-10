@@ -5,7 +5,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 PLUGIN_SRC="$REPO_ROOT/plugin"
 DIST_DIR="$REPO_ROOT/dist"
-VERSION="1.1.0"
+VERSION="1.2.0"
 EXT_ID="com.alpha.mp4exporter"
 
 PKG_OUT="$DIST_DIR/AlphaMP4Exporter-${VERSION}-macOS.pkg"

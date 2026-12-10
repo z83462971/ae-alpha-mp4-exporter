@@ -2,6 +2,16 @@
 
 所有重要版本变更都将记录在本文件中。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本规范。
 
+## [1.2.0] - 2026-12-10
+
+### Added
+- **新增「一键环境体检与依赖安装」功能**（`plugin/client/js/dependency-manager.js`、`plugin/client/presets/dependencies.json`）：
+  - **全项环境体检弹窗**：点击右上角 FFmpeg 状态胶囊即可打开，分项检测 ① FFmpeg 可执行文件与版本 ② H.264 (`libx264`) / H.265 (`libx265`) 编码器支持 ③ AE 内置带 Alpha 输出模块模板（通过 `host.jsx` 实时无损探测）④ 临时缓存目录与依赖目录写入权限。
+  - **免 Homebrew / 免管理员密码一键安装 FFmpeg**：直接流式下载对应平台架构（macOS Apple Silicon / Intel、Windows x64）的静态 FFmpeg（`eugeneware/ffmpeg-static`，内置 `libx264` 与 `libx265`），使用 Node.js 原生 `zlib` 解压、自动赋权并清除 macOS Gatekeeper 隔离属性，安装到用户应用数据目录（`~/Library/Application Support/AlphaMP4Exporter/bin/` 或 `%APPDATA%\AlphaMP4Exporter\bin\`），插件后续升级覆盖不会丢失。
+  - **缺失自动引导与国内镜像复用**：当缺少 FFmpeg 或 `libx264` 时，面板顶部自动出现醒目引导条支持一键安装；下载复用「下载镜像加速前缀」，失败时提供一键复制 `brew install ffmpeg` / `winget install Gyan.FFmpeg` 兜底命令。
+- 增强 `ffmpeg-locator.js`：将用户一键安装的托管目录纳入探测优先级，并在 `-version` 省略编译参数时自动调用 `-encoders` 精确校验 `libx264` / `libx265`。
+- 新增依赖管理与环境体检自动化测试 `tests/test-dependency-manager.js`。
+
 ## [1.1.0] - 2026-12-10
 
 ### Added

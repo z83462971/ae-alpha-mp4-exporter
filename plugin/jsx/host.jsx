@@ -539,8 +539,76 @@ var AlphaMP4Host = (function () {
     }
   }
 
+  function checkEnvironment() {
+    try {
+      var res = {
+        ok: true,
+        appVersion: app.version || '',
+        locale: app.isoLanguage || '',
+        hasProject: Boolean(app.project),
+        hasAlphaTemplate: false,
+        matchedTemplate: '',
+        templateCount: 0,
+        status: 'checked'
+      };
+
+      if (!app.project || !app.project.renderQueue) {
+        res.status = 'no-project';
+        return JSONUtil.stringify(res);
+      }
+
+      var rq = app.project.renderQueue;
+      var tempRqItem = null;
+      var om = null;
+
+      try {
+        if (rq.numItems > 0) {
+          om = rq.item(1).outputModule(1);
+        } else {
+          // Find any CompItem in project to probe OutputModule templates safely without rendering
+          var probeComp = null;
+          if (app.project.activeItem && app.project.activeItem instanceof CompItem) {
+            probeComp = app.project.activeItem;
+          } else {
+            for (var i = 1; i <= app.project.numItems; i++) {
+              if (app.project.item(i) instanceof CompItem) {
+                probeComp = app.project.item(i);
+                break;
+              }
+            }
+          }
+          if (probeComp) {
+            tempRqItem = rq.items.add(probeComp);
+            om = tempRqItem.outputModule(1);
+          }
+        }
+
+        if (om) {
+          var pick = pickBestAlphaTemplate(om);
+          res.hasAlphaTemplate = pick.found;
+          res.matchedTemplate = pick.name || '';
+          res.templateCount = pick.allVisible ? pick.allVisible.length : 0;
+        } else {
+          res.status = 'no-comp';
+        }
+      } finally {
+        try {
+          if (tempRqItem) tempRqItem.remove();
+        } catch (cleanupErr) {}
+      }
+
+      return JSONUtil.stringify(res);
+    } catch (err) {
+      return JSONUtil.stringify({
+        ok: false,
+        error: 'AE 环境体检失败: ' + err.toString()
+      });
+    }
+  }
+
   return {
     getContext: getContext,
+    checkEnvironment: checkEnvironment,
     renderCompToTemp: renderCompToTemp,
     // Keep backwards-compatible alias
     renderCompToPngSequence: renderCompToTemp,

@@ -1,0 +1,45 @@
+{
+  "version": "1.0.0",
+  "description": "插件依赖下载地址配置。默认使用 eugeneware/ffmpeg-static 开源静态构建（含 libx264/libx265），可按需替换为团队内网 CDN/OSS 直链。",
+  "ffmpeg": {
+    "releaseTag": "b6.1.1",
+    "targets": {
+      "darwin-arm64": {
+        "url": "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-darwin-arm64.gz",
+        "fallbackUrl": "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.0/ffmpeg-darwin-arm64.gz",
+        "format": "gz",
+        "binaryName": "ffmpeg"
+      },
+      "darwin-x64": {
+        "url": "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-darwin-x64.gz",
+        "fallbackUrl": "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.0/ffmpeg-darwin-x64.gz",
+        "format": "gz",
+        "binaryName": "ffmpeg"
+      },
+      "win32-x64": {
+        "url": "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-win32-x64.gz",
+        "fallbackUrl": "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.0/ffmpeg-win32-x64.gz",
+        "format": "gz",
+        "binaryName": "ffmpeg.exe"
+      },
+      "win32-ia32": {
+        "url": "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-win32-ia32.gz",
+        "fallbackUrl": "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.0/ffmpeg-win32-ia32.gz",
+        "format": "gz",
+        "binaryName": "ffmpeg.exe"
+      },
+      "linux-x64": {
+        "url": "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-linux-x64.gz",
+        "fallbackUrl": "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.0/ffmpeg-linux-x64.gz",
+        "format": "gz",
+        "binaryName": "ffmpeg"
+      },
+      "linux-arm64": {
+        "url": "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-linux-arm64.gz",
+        "fallbackUrl": "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.0/ffmpeg-linux-arm64.gz",
+        "format": "gz",
+        "binaryName": "ffmpeg"
+      }
+    }
+  }
+}

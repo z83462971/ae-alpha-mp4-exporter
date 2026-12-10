@@ -607,6 +607,7 @@ module.exports = {
   detectInstallMode,
   buildMirroredUrl,
   shouldAutoCheck,
+  downloadFileWithProgress,
   parseChecksumsText,
   computeFileSha256,
   verifySha256,

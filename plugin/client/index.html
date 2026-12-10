@@ -15,13 +15,25 @@
         <span class="brand-title">Alpha MP4 导出器</span>
       </div>
       <div class="header-actions">
-        <button id="btnFfmpegStatus" class="status-pill status-loading" title="点击查看或配置 FFmpeg 路径">
+        <button id="btnFfmpegStatus" class="status-pill status-loading" title="点击打开环境体检与一键安装依赖">
           <span class="status-dot"></span>
           <span id="ffmpegStatusText">检测 FFmpeg...</span>
         </button>
         <button id="btnRefreshComp" class="icon-btn" title="刷新当前 AE 合成信息">↻</button>
       </div>
     </header>
+
+    <!-- Missing Dependency Guided Banner -->
+    <div id="depMissingBanner" class="dep-banner hidden">
+      <div class="dep-banner-left">
+        <span class="dep-badge">缺少依赖</span>
+        <span id="depBannerText" class="dep-banner-text">未检测到可用 FFmpeg</span>
+      </div>
+      <div class="dep-banner-actions">
+        <button type="button" id="btnQuickInstallDep" class="dep-banner-btn">一键安装</button>
+        <button type="button" id="btnOpenDepFromBanner" class="update-banner-skip">体检</button>
+      </div>
+    </div>
 
     <!-- Non-intrusive Auto-Update Banner (shown only when a new version is found) -->
     <div id="updateBanner" class="update-banner hidden">
@@ -271,9 +283,12 @@
           <div class="field-block">
             <div class="card-row space-between">
               <label class="field-label" for="inputFfmpegPath">自定义 FFmpeg 路径（可选）</label>
-              <button type="button" id="btnRecheckFfmpeg" class="link-btn">重新检测</button>
+              <div class="inline-links">
+                <button type="button" id="btnOpenDepModalAdv" class="link-btn">环境体检/安装</button>
+                <button type="button" id="btnRecheckFfmpeg" class="link-btn">重新检测</button>
+              </div>
             </div>
-            <input id="inputFfmpegPath" type="text" class="input-text" placeholder="留空则优先使用内置 bin/ 或系统 PATH" />
+            <input id="inputFfmpegPath" type="text" class="input-text" placeholder="留空则优先使用内置/一键安装或系统 PATH" />
             <div id="ffmpegDetailText" class="hint-block"></div>
           </div>
 
@@ -409,6 +424,57 @@
           <button type="button" id="btnStartUpdate" class="primary-btn compact-btn">立即更新</button>
           <button type="button" id="btnCancelUpdate" class="danger-btn compact-btn hidden">取消</button>
           <button type="button" id="btnReloadPanel" class="primary-btn compact-btn hidden">立即重载面板</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Environment Diagnostics & Dependency Installer Modal -->
+  <div id="depModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-panel update-modal-panel">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <span class="modal-title">环境体检与依赖安装</span>
+          <span class="modal-subtitle" id="depModalSubtitle">正在检测运行环境...</span>
+        </div>
+        <button type="button" id="btnCloseDepModal" class="icon-btn" title="关闭">✕</button>
+      </div>
+
+      <div class="update-modal-body">
+        <div id="depChecklist" class="dep-checklist"></div>
+
+        <div class="field-block">
+          <label class="sub-label" for="inputDepMirror">下载加速镜像前缀（可选，与更新设置共用）</label>
+          <input id="inputDepMirror" type="text" class="input-text" placeholder="留空直连 GitHub，例如 https://ghfast.top/" />
+        </div>
+
+        <div id="depProgressBox" class="progress-box hidden">
+          <div class="progress-header">
+            <span id="depStageBadge" class="phase-badge">下载中</span>
+            <span id="depPctText" class="progress-pct">0%</span>
+          </div>
+          <div class="progress-track">
+            <div id="depProgressFill" class="progress-fill" style="width: 0%"></div>
+          </div>
+          <div id="depDetailText" class="progress-detail">准备下载静态 FFmpeg...</div>
+        </div>
+
+        <div id="depErrorBanner" class="error-banner hidden"></div>
+        <div id="depSuccessBanner" class="success-banner hidden"></div>
+
+        <div id="depFallbackHint" class="dep-fallback-box hidden">
+          <span id="depFallbackCmd" class="dep-fallback-cmd">brew install ffmpeg</span>
+          <button type="button" id="btnCopyFallbackCmd" class="secondary-btn compact-btn">复制命令</button>
+        </div>
+      </div>
+
+      <div class="update-modal-footer">
+        <div class="update-footer-left">
+          <button type="button" id="btnRerunDiagnostics" class="secondary-btn compact-btn">重新体检</button>
+        </div>
+        <div class="update-footer-right">
+          <button type="button" id="btnInstallFfmpeg" class="primary-btn compact-btn">一键安装 FFmpeg</button>
+          <button type="button" id="btnCancelInstallFfmpeg" class="danger-btn compact-btn hidden">取消下载</button>
         </div>
       </div>
     </div>

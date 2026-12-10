@@ -20,6 +20,7 @@
   const ffmpegBuilder = nodeRequire(path.join(clientDir, 'js', 'ffmpeg-builder.js'));
   const exporter = nodeRequire(path.join(clientDir, 'js', 'exporter.js'));
   const updater = nodeRequire(path.join(clientDir, 'js', 'updater.js'));
+  const depManager = nodeRequire(path.join(clientDir, 'js', 'dependency-manager.js'));
 
   const presets = configMod.loadScenePresets(clientDir);
   let state = configMod.loadSavedState(presets);
@@ -43,6 +44,8 @@
   let latestUpdateInfo = null;
   let isUpdatingPlugin = false;
   let updateCancelToken = null;
+  let isInstallingDep = false;
+  let depCancelToken = null;
 
   const $ = (id) => document.getElementById(id);
 
@@ -248,6 +251,7 @@
     $('selectConflict').value = state.conflictStrategy;
     $('inputFfmpegPath').value = state.customFfmpegPath || '';
     $('inputUpdateMirror').value = state.updateMirrorPrefix || '';
+    $('inputDepMirror').value = state.updateMirrorPrefix || '';
     $('pluginVersionPill').textContent = `v${installedVersion}`;
     $('installModeHint').textContent = installModeInfo.label;
 
@@ -287,21 +291,29 @@
     const pill = $('btnFfmpegStatus');
     const txt = $('ffmpegStatusText');
     const detail = $('ffmpegDetailText');
+    const depBanner = $('depMissingBanner');
     pill.classList.remove('status-loading', 'status-ok', 'status-error');
 
-    if (ffmpegInfo.found) {
+    if (ffmpegInfo.found && ffmpegInfo.hasLibx264) {
       pill.classList.add('status-ok');
-      const srcLabel = ffmpegInfo.source === 'bundled'
-        ? '内置'
-        : (ffmpegInfo.source === 'custom' ? '手动' : '本机');
+      const srcLabel = depManager.getSourceLabel(ffmpegInfo.source);
       txt.textContent = `FFmpeg (${srcLabel})`;
       detail.textContent = `已就绪 [${srcLabel}]：${ffmpegInfo.path} (v${ffmpegInfo.version})`;
+      depBanner.classList.add('hidden');
+    } else if (ffmpegInfo.found && !ffmpegInfo.hasLibx264) {
+      pill.classList.add('status-error');
+      txt.textContent = '缺少 libx264';
+      detail.textContent = `当前 FFmpeg (${ffmpegInfo.path}) 缺少 libx264 编码器，建议点击「环境体检/安装」一键修复。`;
+      $('depBannerText').textContent = 'FFmpeg 缺少 H.264 (libx264) 编码器';
+      depBanner.classList.remove('hidden');
     } else {
       pill.classList.add('status-error');
       txt.textContent = '未找到 FFmpeg';
       detail.textContent = ffmpegInfo.error || '未检测到可用 FFmpeg';
+      $('depBannerText').textContent = '未检测到可用 FFmpeg，无法导出 MP4';
+      depBanner.classList.remove('hidden');
     }
-    $('btnExport').disabled = isExporting || !ffmpegInfo.found || getEffectiveTargetComps().length === 0;
+    $('btnExport').disabled = isExporting || !ffmpegInfo.found || !ffmpegInfo.hasLibx264 || getEffectiveTargetComps().length === 0;
   }
 
   function renderResults() {
@@ -393,6 +405,153 @@
     }
     currentPreviewItem = null;
     $('previewModal').classList.add('hidden');
+  }
+
+  // ---- Environment Diagnostics & One-Click Dependency Installer ----
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  function renderDiagnosticsChecklist(diag) {
+    const list = $('depChecklist');
+    list.innerHTML = '';
+    $('depModalSubtitle').textContent = `运行平台：${diag.platformKey} · ${diag.readyToExport ? '环境就绪' : '存在待修复项'}`;
+
+    diag.items.forEach((item) => {
+      const el = document.createElement('div');
+      el.className = `dep-item dep-status-${item.status}`;
+      el.innerHTML = `
+        <div class="dep-item-top">
+          <div class="dep-item-title">
+            <span class="dep-status-dot"></span>
+            <span>${escapeHtml(item.title)}</span>
+          </div>
+          <span class="dep-item-badge">${escapeHtml(item.badge)}</span>
+        </div>
+        <div class="dep-item-detail">${escapeHtml(item.detail)}</div>
+      `;
+      list.appendChild(el);
+    });
+
+    const installBtn = $('btnInstallFfmpeg');
+    installBtn.textContent = diag.needsFfmpegInstall ? '一键安装 FFmpeg' : '重装静态 FFmpeg';
+    $('depFallbackCmd').textContent = process.platform === 'win32'
+      ? 'winget install Gyan.FFmpeg'
+      : 'brew install ffmpeg';
+  }
+
+  async function refreshDiagnostics() {
+    $('btnRerunDiagnostics').disabled = true;
+    $('depModalSubtitle').textContent = '正在全面检测运行环境...';
+    try {
+      const diag = await depManager.runFullDiagnostics({
+        extensionRoot,
+        clientDir,
+        customFfmpegPath: state.customFfmpegPath,
+        checkAEEnvironment: csInterface.isCEP()
+          ? () => evalScriptAsync('AlphaMP4Host.checkEnvironment()')
+          : null
+      });
+      ffmpegInfo = diag.ffmpegInfo;
+      renderFfmpegStatus();
+      renderDiagnosticsChecklist(diag);
+      return diag;
+    } finally {
+      $('btnRerunDiagnostics').disabled = false;
+    }
+  }
+
+  async function openDepModal(autoStartInstall) {
+    $('depErrorBanner').classList.add('hidden');
+    $('depSuccessBanner').classList.add('hidden');
+    $('depProgressBox').classList.add('hidden');
+    $('depFallbackHint').classList.add('hidden');
+    $('inputDepMirror').value = state.updateMirrorPrefix || '';
+    $('depModal').classList.remove('hidden');
+
+    await refreshDiagnostics();
+    if (autoStartInstall && !isInstallingDep) {
+      startOneClickInstallFfmpeg();
+    }
+  }
+
+  function closeDepModal() {
+    if (isInstallingDep && depCancelToken) {
+      depCancelToken.cancel();
+    }
+    $('depModal').classList.add('hidden');
+  }
+
+  async function startOneClickInstallFfmpeg() {
+    if (isInstallingDep) return;
+    isInstallingDep = true;
+    depCancelToken = exporter.createCancelToken();
+
+    $('depErrorBanner').classList.add('hidden');
+    $('depSuccessBanner').classList.add('hidden');
+    $('depFallbackHint').classList.add('hidden');
+    $('depProgressBox').classList.remove('hidden');
+    $('depProgressFill').style.width = '3%';
+    $('depPctText').textContent = '3%';
+    $('depStageBadge').textContent = '下载中';
+    $('depDetailText').textContent = '正在准备下载静态 FFmpeg...';
+
+    $('btnInstallFfmpeg').classList.add('hidden');
+    $('btnCancelInstallFfmpeg').classList.remove('hidden');
+    $('btnRerunDiagnostics').disabled = true;
+
+    const stageLabels = {
+      downloading: '下载中',
+      extracting: '解压中',
+      verifying: '校验中',
+      done: '安装完成'
+    };
+
+    try {
+      const res = await depManager.installManagedFFmpeg({
+        clientDir,
+        mirrorPrefix: state.updateMirrorPrefix,
+        cancelToken: depCancelToken,
+        onProgress: ({ stage, percent, detail }) => {
+          $('depStageBadge').textContent = stageLabels[stage] || stage;
+          $('depPctText').textContent = `${percent}%`;
+          $('depProgressFill').style.width = `${percent}%`;
+          $('depDetailText').textContent = detail || '';
+        }
+      });
+
+      // Clear any broken custom path so the newly installed managed FFmpeg activates immediately
+      if (state.customFfmpegPath) {
+        state.customFfmpegPath = '';
+        configMod.saveState(state);
+        syncFormFromState();
+      }
+
+      $('depSuccessBanner').textContent =
+        `FFmpeg v${res.version} 已一键安装并激活！（H.264: ${res.hasLibx264 ? '支持' : '缺失'} · H.265: ${res.hasLibx265 ? '支持' : '缺失'}）`;
+      $('depSuccessBanner').classList.remove('hidden');
+
+      await refreshDiagnostics();
+    } catch (err) {
+      if (err && err.message === 'INSTALL_CANCELLED') {
+        $('depProgressBox').classList.add('hidden');
+      } else {
+        $('depErrorBanner').textContent =
+          `安装失败：${err ? err.message : '未知错误'}（可尝试填写上方镜像加速前缀重试，或使用下方终端命令手动安装）`;
+        $('depErrorBanner').classList.remove('hidden');
+        $('depFallbackHint').classList.remove('hidden');
+      }
+    } finally {
+      isInstallingDep = false;
+      depCancelToken = null;
+      $('btnCancelInstallFfmpeg').classList.add('hidden');
+      $('btnInstallFfmpeg').classList.remove('hidden');
+      $('btnRerunDiagnostics').disabled = false;
+    }
   }
 
   // ---- Auto-Update UI & Flow ----
@@ -738,14 +897,30 @@
   function bindEvents() {
     $('btnRefreshComp').addEventListener('click', refreshAEContext);
 
-    $('btnFfmpegStatus').addEventListener('click', () => {
-      const body = $('advancedBody');
-      const header = $('btnToggleAdvanced');
-      if (body.classList.contains('hidden')) {
-        body.classList.remove('hidden');
-        header.setAttribute('aria-expanded', 'true');
-      }
-      $('inputFfmpegPath').focus();
+    $('btnFfmpegStatus').addEventListener('click', () => openDepModal(false));
+    $('btnOpenDepModalAdv').addEventListener('click', () => openDepModal(false));
+    $('btnOpenDepFromBanner').addEventListener('click', () => openDepModal(false));
+    $('btnQuickInstallDep').addEventListener('click', () => openDepModal(true));
+
+    // Dependency Diagnostics Modal Events
+    $('btnCloseDepModal').addEventListener('click', closeDepModal);
+    $('depModal').addEventListener('click', (e) => {
+      if (e.target === $('depModal') && !isInstallingDep) closeDepModal();
+    });
+    $('btnRerunDiagnostics').addEventListener('click', refreshDiagnostics);
+    $('btnInstallFfmpeg').addEventListener('click', startOneClickInstallFfmpeg);
+    $('btnCancelInstallFfmpeg').addEventListener('click', () => {
+      if (depCancelToken) depCancelToken.cancel();
+    });
+    $('inputDepMirror').addEventListener('change', (e) => {
+      state.updateMirrorPrefix = e.target.value.trim();
+      $('inputUpdateMirror').value = state.updateMirrorPrefix;
+      configMod.saveState(state);
+    });
+    $('btnCopyFallbackCmd').addEventListener('click', (e) => {
+      copyTextToClipboard($('depFallbackCmd').textContent);
+      e.target.textContent = '已复制';
+      setTimeout(() => { e.target.textContent = '复制命令'; }, 1200);
     });
 
     $('batchToggleWrap').addEventListener('click', (e) => {
@@ -938,6 +1113,7 @@
     $('btnCheckUpdateManual').addEventListener('click', () => runCheckForUpdates(true));
     $('inputUpdateMirror').addEventListener('change', (e) => {
       state.updateMirrorPrefix = e.target.value.trim();
+      $('inputDepMirror').value = state.updateMirrorPrefix;
       configMod.saveState(state);
     });
     $('btnOpenUpdateModal').addEventListener('click', () => {

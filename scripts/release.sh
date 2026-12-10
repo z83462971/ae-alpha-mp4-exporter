@@ -38,6 +38,7 @@ echo "==> [2/5] 运行全部自动化测试..."
 "$NODE_BIN" tests/test-ffmpeg-builder.js
 "$NODE_BIN" tests/test-vapc-injector.js
 "$NODE_BIN" tests/test-updater.js
+"$NODE_BIN" tests/test-dependency-manager.js
 "$NODE_BIN" tests/test-e2e-ffmpeg.js
 
 echo "==> [3/5] 构建 macOS .pkg、跨平台 .zip 与 SHA256SUMS.txt..."

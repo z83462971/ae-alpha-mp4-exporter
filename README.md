@@ -8,7 +8,7 @@
   <img src="https://img.shields.io/badge/After%20Effects-CC%202019--2025%2B-9999FF?style=flat-square" alt="After Effects" />
   <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows-3b82f6?style=flat-square" alt="Platform" />
   <img src="https://img.shields.io/badge/Scenes-H5%20%26%20KRN%20(VAP)-8b5cf6?style=flat-square" alt="Scenes" />
-  <img src="https://img.shields.io/badge/Version-v1.1.0-22c55e?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/Version-v1.2.0-22c55e?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/License-MIT-f59e0b?style=flat-square" alt="License" />
 </p>
 
@@ -34,6 +34,9 @@
   - 导出完成立刻在 AE 面板内通过 WebGL Shader 实时分离 RGB 与 Alpha，支持 **棋盘格 / 纯黑 / 纯白 / 洋红质检** 背景切换检查羽化边缘；H.265 支持一键调用系统播放器查看。
 - **零构建配置化架构**
   - 所有场景默认值抽离在 [`plugin/client/presets/scenes.json`](./plugin/client/presets/scenes.json)，业务团队可按自家播放器协议直接改 JSON 对齐，无需编译打包。
+- **一键环境体检与免配置安装依赖**
+  - 点击右上角状态胶囊即可一键体检 FFmpeg、H.264 (`libx264`) / H.265 (`libx265`) 编码器、AE 带 Alpha 输出模板与目录写入权限；
+  - 缺少 FFmpeg 时顶部自动出现引导条，支持**免 Homebrew / 免管理员密码一键下载安装静态 FFmpeg**到用户数据目录（支持国内镜像加速前缀，插件升级不丢失），下载源抽离在 [`plugin/client/presets/dependencies.json`](./plugin/client/presets/dependencies.json)。
 - **内置自动更新（智能混合 + 安全校验）**
   - 启动面板每 24 小时后台静默检查 GitHub Releases（离线静默跳过不打扰），支持查看更新日志、跳过版本与手动检查；
   - 用户目录安装（macOS 用户目录 / Windows）支持后台下载 `.zip` + `SHA256SUMS.txt` 校验 + 备份回滚 + 原地热替换（自动保留 `bin/` 内置 FFmpeg）；macOS 系统目录 `.pkg` 安装自动下载新版 `.pkg` 并唤起原生安装向导；支持自定义国内下载镜像加速前缀。
@@ -61,17 +64,16 @@
 
 ## 快速安装
 
-> **前置依赖**：插件底层通过 FFmpeg 完成透明通道合成与编码。
-> - **macOS** 推荐使用 Homebrew 安装：`brew install ffmpeg`
-> - **Windows** 安装 FFmpeg 并加入系统 `PATH`（或在插件高级设置里手动指定 `ffmpeg.exe` 路径）
-> - 如需团队**免安装 FFmpeg 开箱即用**，可将静态二进制放入 `plugin/bin/` 目录（详见 [`plugin/bin/README.txt`](./plugin/bin/README.txt)）。
+> **依赖说明（已支持插件内一键安装！）**：插件底层通过 FFmpeg 完成透明通道合成与编码。
+> - **零配置推荐**：直接安装本插件并在 AE 中打开，若缺少 FFmpeg 顶部会自动出现引导条，点击**「一键安装」**即可自动下载对应平台静态 FFmpeg（免 Homebrew、免管理员密码）。
+> - **手动安装备选**：macOS 也可执行 `brew install ffmpeg`，Windows 可执行 `winget install Gyan.FFmpeg`；如需团队离线分发，将静态二进制放入 `plugin/bin/` 目录即可（详见 [`plugin/bin/README.txt`](./plugin/bin/README.txt)）。
 
 ### 方式一：下载安装包（推荐设计师使用）
 
 前往本仓库 **[Releases 页面](../../releases)** 下载最新版安装包：
 
-- **macOS**：下载 `AlphaMP4Exporter-1.1.0-macOS.pkg`，双击按向导安装（若系统提示未验证开发者，右键该文件选择「打开」即可）。安装过程会自动开启 Adobe CEP `PlayerDebugMode`。
-- **Windows / macOS 免密码安装**：下载 `AlphaMP4Exporter-1.1.0.zip` 并解压：
+- **macOS**：下载 `AlphaMP4Exporter-1.2.0-macOS.pkg`，双击按向导安装（若系统提示未验证开发者，右键该文件选择「打开」即可）。安装过程会自动开启 Adobe CEP `PlayerDebugMode`。
+- **Windows / macOS 免密码安装**：下载 `AlphaMP4Exporter-1.2.0.zip` 并解压：
   - macOS 双击 `install-macOS.command`
   - Windows 双击 `install-Windows.bat`
 
@@ -163,6 +165,7 @@ Windows 直接双击运行 `scripts\install-win.bat`。
 
 | 版本 | 日期 | 主要更新 |
 | :--- | :--- | :--- |
+| **v1.2.0** | 2026-12-10 | 新增「一键环境体检与依赖安装」弹窗（检测 FFmpeg / libx264 & libx265 / AE 带 Alpha 输出模板 / 目录权限）、免 Homebrew / 免密码一键下载安装静态 FFmpeg（自动清 macOS 隔离属性并复用国内镜像前缀）以及缺失 FFmpeg 自动引导横幅。 |
 | **v1.1.0** | 2026-12-10 | 新增插件自动更新功能（24h 静默检查、智能混合原地热更新 / `.pkg` 安装向导唤起、SHA256 完整性校验、备份回滚、`bin/` 保留、开发软链防误覆盖、可选国内镜像加速前缀）与 `scripts/release.sh` 一键发版脚本。 |
 | **v1.0.1** | 2026-12-10 | 适配中文及新版 AE 内置带 Alpha 模板直出 ProRes 4444 无损母版（大幅提速，自动回退序列帧）；修复 FFmpeg `scale` 自动协商丢弃 Alpha 通道问题并通过像素级测试验证零黑边；修复面板按钮折行；新增 macOS `.pkg` 与跨平台 `.zip` 一键安装包。 |
 | **v1.0.0** | 2026-12-10 | 首个正式版本发布：支持 H5 / KRN / 双端复用导出、4 种 Alpha 拼接布局、1/2 Alpha 缩放、VAP `vapc` Box 注入、H.264/H.265、多合成批量导出、内置 WebGL 透明预览、FFmpeg 三层自动探测。 |
