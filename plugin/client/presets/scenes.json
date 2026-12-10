@@ -1,0 +1,88 @@
+{
+  "version": "1.0.0",
+  "description": "H5 与 KRN 透明 MP4 场景预设配置。后续如需与内部序列帧转换平台 1:1 对齐，直接调整此文件中的字段即可生效。",
+  "qualityPresets": {
+    "high": {
+      "label": "高画质",
+      "crfH264": 18,
+      "crfH265": 22,
+      "bitrateKbps": 4000
+    },
+    "balanced": {
+      "label": "均衡推荐",
+      "crfH264": 23,
+      "crfH265": 27,
+      "bitrateKbps": 2000
+    },
+    "compact": {
+      "label": "高压缩",
+      "crfH264": 28,
+      "crfH265": 32,
+      "bitrateKbps": 1000
+    }
+  },
+  "layouts": [
+    {
+      "id": "left-rgb-right-alpha",
+      "label": "左右拼接（左 RGB / 右 Alpha）",
+      "shortLabel": "左RGB 右Alpha"
+    },
+    {
+      "id": "left-alpha-right-rgb",
+      "label": "左右拼接（左 Alpha / 右 RGB）",
+      "shortLabel": "左Alpha 右RGB"
+    },
+    {
+      "id": "top-rgb-bottom-alpha",
+      "label": "上下拼接（上 RGB / 下 Alpha）",
+      "shortLabel": "上RGB 下Alpha"
+    },
+    {
+      "id": "top-alpha-bottom-rgb",
+      "label": "上下拼接（上 Alpha / 下 RGB）",
+      "shortLabel": "上Alpha 下RGB"
+    }
+  ],
+  "scenes": {
+    "h5": {
+      "id": "h5",
+      "name": "H5 场景",
+      "fileSuffix": "h5",
+      "summary": "Web / WebView 高兼容方案：H.264 + 左RGB右Alpha + 纯MP4 + faststart",
+      "defaults": {
+        "codec": "h264",
+        "layout": "left-rgb-right-alpha",
+        "alphaHalfScale": false,
+        "enableVapc": false,
+        "pixelAlign": 2,
+        "rateControl": "crf",
+        "qualityTier": "balanced",
+        "crf": 23,
+        "bitrateKbps": 2000,
+        "encodePreset": "medium",
+        "h264Profile": "main",
+        "includeAudio": false
+      }
+    },
+    "krn": {
+      "id": "krn",
+      "name": "KRN 场景",
+      "fileSuffix": "krn",
+      "summary": "客户端 / RN 端上方案：支持 H.264/H.265、16px 对齐、可选 Alpha 1/2 缩放与 VAP vapc 元数据",
+      "defaults": {
+        "codec": "h264",
+        "layout": "left-rgb-right-alpha",
+        "alphaHalfScale": false,
+        "enableVapc": true,
+        "pixelAlign": 16,
+        "rateControl": "crf",
+        "qualityTier": "balanced",
+        "crf": 23,
+        "bitrateKbps": 2000,
+        "encodePreset": "medium",
+        "h264Profile": "high",
+        "includeAudio": false
+      }
+    }
+  }
+}

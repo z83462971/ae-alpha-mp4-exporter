@@ -1,0 +1,166 @@
+# AE Alpha MP4 Exporter (H5 / KRN)
+
+<p align="center">
+  <img src="./docs/images/demo-ui-showcase.svg" alt="AE Alpha MP4 Exporter UI Showcase" width="100%" />
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/After%20Effects-CC%202019--2025%2B-9999FF?style=flat-square" alt="After Effects" />
+  <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows-3b82f6?style=flat-square" alt="Platform" />
+  <img src="https://img.shields.io/badge/Scenes-H5%20%26%20KRN%20(VAP)-8b5cf6?style=flat-square" alt="Scenes" />
+  <img src="https://img.shields.io/badge/Version-v1.0.1-22c55e?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/License-MIT-f59e0b?style=flat-square" alt="License" />
+</p>
+
+一款面向 **Adobe After Effects (CC 2019–2025+)** 的开源 CEP 扩展插件。帮助动效设计师和前端 / 客户端工程师**一键将 AE 合成导出为透明通道 MP4（RGB + Alpha 拼接视频）**，开箱适配 **H5** 与 **KRN（端上 / React Native / VAP）** 业务场景，省去“先导序列帧 → 传转换网站 → 手动调参 → 肉眼验黑边”的繁琐流程。
+
+---
+
+## 核心特性
+
+- **H5 / KRN 场景预设 & 双端复用渲染**
+  - **H5 场景**：默认 H.264 (`libx264`, `yuv420p`, `main` profile, `+faststart`) + 左 RGB 右 Alpha + 2px 对齐 + 默认静音（满足浏览器自动播放策略）。
+  - **KRN 场景**：默认左 RGB 右 Alpha + 16px 硬解对齐 + 标准 **VAP `vapc` MP4 Box 元数据注入**，支持切换 **H.264 / H.265 (`libx265` + `hvc1` tag)** 与 **Alpha 1/2 缩放**。
+  - **H5 + KRN 双端一键导出**：仅需 AE 渲染一次透明母版，FFmpeg 连续产出双端两份 MP4，节省一半渲染等待时间。
+- **Straight Alpha 零黑边管线**
+  - 自动匹配 AE 内置带 Alpha 模板（如 `高质量（带 Alpha）` / `High Quality with Alpha` / `无损（带 Alpha）`）直出无损 ProRes 4444 `.mov` 母版，兼容中英文 AE 且支持回退 PNG/TIFF 序列帧；
+  - 导出过程自动保护并还原用户原有渲染队列，转码完成后自动清理临时文件。
+- **灵活的编码与通道控制**
+  - 帧率（跟随合成 / 15 / 24 / 25 / 30 / 60 / 自定义）、压缩率（高画质 / 均衡推荐 / 高压缩 + CRF 滑块 / 目标码率 Kbps）、分辨率缩放（100% / 75% / 50% / 自定义宽高）、工作区 / 全合成范围切换；
+  - 支持 **4 种 Alpha 拼接方向**（左RGB右Alpha / 左Alpha右RGB / 上RGB下Alpha / 上Alpha下RGB）。
+- **单合成一键导出 & 多合成批量队列**
+  - 默认导出当前激活合成；在 AE 项目面板中多选合成时自动切换批量模式。
+- **内置 WebGL 透明预览弹窗**
+  - 导出完成立刻在 AE 面板内通过 WebGL Shader 实时分离 RGB 与 Alpha，支持 **棋盘格 / 纯黑 / 纯白 / 洋红质检** 背景切换检查羽化边缘；H.265 支持一键调用系统播放器查看。
+- **零构建配置化架构**
+  - 所有场景默认值抽离在 [`plugin/client/presets/scenes.json`](./plugin/client/presets/scenes.json)，业务团队可按自家播放器协议直接改 JSON 对齐，无需编译打包。
+
+---
+
+## 原理与通道拼接架构
+
+<p align="center">
+  <img src="./docs/images/alpha-pipeline.svg" alt="Alpha MP4 Pipeline Architecture" width="100%" />
+</p>
+
+### H5 与 KRN 默认预设对比
+
+| 参数项 | H5 默认预设 | KRN 默认预设 | 可在高级设置自由调整 |
+| :--- | :--- | :--- | :---: |
+| **默认编码** | H.264 (`libx264`, `main`) | H.264 / 可切 H.265 (`libx265`, `hvc1`) | ✅ |
+| **Alpha 拼接布局** | 左 RGB / 右 Alpha (1:1) | 左 RGB / 右 Alpha (可选 1/2 Alpha 缩放) | ✅（4 种方向） |
+| **VAP `vapc` Box** | 关闭（纯 MP4） | 开启（自动写入标准 `vapc` JSON Box） | ✅ |
+| **像素对齐** | 2px（偶数对齐） | 16px（端上硬解推荐） | ✅（2/4/16px） |
+| **音频轨** | 默认静音关闭 | 默认静音关闭 | ✅ |
+| **色彩与流式优化** | `yuv420p` + `bt709` + `+faststart` | `yuv420p` + `bt709` + `+faststart` | 内置最佳实践 |
+
+---
+
+## 快速安装
+
+> **前置依赖**：插件底层通过 FFmpeg 完成透明通道合成与编码。
+> - **macOS** 推荐使用 Homebrew 安装：`brew install ffmpeg`
+> - **Windows** 安装 FFmpeg 并加入系统 `PATH`（或在插件高级设置里手动指定 `ffmpeg.exe` 路径）
+> - 如需团队**免安装 FFmpeg 开箱即用**，可将静态二进制放入 `plugin/bin/` 目录（详见 [`plugin/bin/README.txt`](./plugin/bin/README.txt)）。
+
+### 方式一：下载安装包（推荐设计师使用）
+
+前往本仓库 **[Releases 页面](../../releases)** 下载最新版安装包：
+
+- **macOS**：下载 `AlphaMP4Exporter-1.0.1-macOS.pkg`，双击按向导安装（若系统提示未验证开发者，右键该文件选择「打开」即可）。安装过程会自动开启 Adobe CEP `PlayerDebugMode`。
+- **Windows / macOS 免密码安装**：下载 `AlphaMP4Exporter-1.0.1.zip` 并解压：
+  - macOS 双击 `install-macOS.command`
+  - Windows 双击 `install-Windows.bat`
+
+### 方式二：源码一键安装（适合开发者调试）
+
+```bash
+git clone https://github.com/z83462971/ae-alpha-mp4-exporter.git
+cd ae-alpha-mp4-exporter
+
+# macOS 开发软链模式（修改代码或预设后右键面板 Reload 即刻生效）
+chmod +x scripts/*.sh
+./scripts/install-mac.sh
+
+# 若需直接拷贝安装
+./scripts/install-mac.sh --copy
+```
+
+Windows 直接双击运行 `scripts\install-win.bat`。
+
+---
+
+## 使用方法
+
+1. **打开插件面板**：重启 After Effects，在顶部菜单栏点击：
+   **窗口 (Window) → 扩展 (Extensions) → Alpha MP4 导出器 (H5/KRN)**
+2. **确认状态与合成**：
+   - 确认右上角显示绿色 `FFmpeg (本机)` 或 `FFmpeg (内置)`；
+   - 打开任意合成（或在项目面板按住 `Cmd/Ctrl` 多选多个合成进行批量导出），点击右上角 `↻` 可刷新合成信息。
+3. **选择场景与参数**：
+   - 顶部切换 `H5 场景` / `KRN 场景` / `H5 + KRN 双端`（实时预览最终拼接后的视频尺寸）；
+   - 按需调整帧率、编码类型、压缩率档位 / CRF 滑块、分辨率缩放、工作区 / 整个合成；
+   - 如需调整 Alpha 拼接方向、Alpha 1/2 缩放、`vapc` 开关、目标码率或 16px 对齐，展开「高级设置」。
+4. **一键导出与透明验收**：
+   - 点击底部 **「一键导出透明 MP4」**，等待 AE 渲染与 FFmpeg 转码进度条完成；
+   - 导出成功后点击结果卡片上的 **「透明预览」** 即可在棋盘格 / 黑 / 白 / 洋红背景下实时检查半透明边缘，点击 **「定位文件」** 直接打开文件所在位置。
+
+---
+
+## 自定义业务预设 & 二次打包
+
+- **微调 H5 / KRN 默认规范**：直接编辑 [`plugin/client/presets/scenes.json`](./plugin/client/presets/scenes.json) 中的 `scenes.h5.defaults` 或 `scenes.krn.defaults`。
+- **远程调试面板**：开发软链安装后，在 Chrome 访问 `http://localhost:8099` 即可使用 DevTools 调试 CEP 面板。
+- **构建安装包**：
+  ```bash
+  # 构建 macOS .pkg 与跨平台 .zip 到 dist/
+  ./scripts/build-installer.sh
+
+  # 构建 ZXP（需本机配置 Adobe ZXPSignCmd）
+  ZXPSIGNCMD=/path/to/ZXPSignCmd ./scripts/package-zxp.sh
+  ```
+- **运行自动化测试**（含真实 FFmpeg 端到端转码、像素级 Straight RGB/Alpha 校验与 `vapc` Box 解析测试）：
+  ```bash
+  node tests/test-ffmpeg-builder.js
+  node tests/test-vapc-injector.js
+  node tests/test-e2e-ffmpeg.js
+  ```
+
+---
+
+## 目录结构
+
+```text
+├── docs/images/                    # README 演示图与管线架构图
+├── plugin/                         # CEP 扩展本体
+│   ├── CSXS/manifest.xml           # CEP 清单（AE CC 2019–2025+）
+│   ├── bin/                        # 可选：内置各平台 ffmpeg 二进制
+│   ├── jsx/host.jsx                # AE ExtendScript 宿主脚本
+│   └── client/
+│       ├── index.html              # 面板主界面与 WebGL 预览弹窗
+│       ├── styles/main.css         # AE 暗黑风格样式
+│       ├── presets/scenes.json     # H5 / KRN 独立场景预设配置
+│       ├── lib/CSInterface.js      # CEP 桥接库
+│       └── js/                     # 配置、FFmpeg 探测与构造、vapc 注入、导出编排、WebGL 预览
+├── scripts/                        # macOS / Windows 安装、安装包构建与 ZXP 打包脚本
+├── tests/                          # 单元测试与端到端 FFmpeg 集成测试
+├── CHANGELOG.md                    # 完整版本迭代记录
+└── LICENSE                         # MIT License
+```
+
+---
+
+## 版本迭代记录
+
+完整变更日志请查看 [CHANGELOG.md](./CHANGELOG.md)。
+
+| 版本 | 日期 | 主要更新 |
+| :--- | :--- | :--- |
+| **v1.0.1** | 2026-12-10 | 适配中文及新版 AE 内置带 Alpha 模板直出 ProRes 4444 无损母版（大幅提速，自动回退序列帧）；修复 FFmpeg `scale` 自动协商丢弃 Alpha 通道问题并通过像素级测试验证零黑边；修复面板按钮折行；新增 macOS `.pkg` 与跨平台 `.zip` 一键安装包。 |
+| **v1.0.0** | 2026-12-10 | 首个正式版本发布：支持 H5 / KRN / 双端复用导出、4 种 Alpha 拼接布局、1/2 Alpha 缩放、VAP `vapc` Box 注入、H.264/H.265、多合成批量导出、内置 WebGL 透明预览、FFmpeg 三层自动探测。 |
+
+---
+
+## License
+
+本项目基于 [MIT License](./LICENSE) 开源，欢迎提 Issue 和 Pull Request。

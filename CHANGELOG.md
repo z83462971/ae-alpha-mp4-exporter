@@ -1,0 +1,32 @@
+# Changelog
+
+所有重要版本变更都将记录在本文件中。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本规范。
+
+## [1.0.1] - 2026-12-10
+
+### Added
+- 新增 macOS 原生双击安装包构建脚本 `scripts/build-installer.sh`，一键产出 `AlphaMP4Exporter-1.0.1-macOS.pkg` 与跨平台 `AlphaMP4Exporter-1.0.1.zip`。
+- 新增端到端 ProRes 4444 `.mov` 与像素级 Straight RGB / Alpha 通道自动化校验用例（`tests/test-e2e-ffmpeg.js`）。
+- 新增开源文档、UI 演示图（`docs/images/demo-ui-showcase.svg`）与通道拼接架构图（`docs/images/alpha-pipeline.svg`）。
+
+### Changed
+- **大幅提升中文/新版 AE 兼容性与渲染速度**：`plugin/jsx/host.jsx` 改为优先自动匹配 AE 内置带 Alpha 输出模块模板（如「高质量（带 Alpha）」/ `High Quality with Alpha` /「无损（带 Alpha）」）直出无损 ProRes 4444 `.mov` 母版，大幅缩短长合成渲染耗时，并保留 PNG/TIFF 序列帧自动回退机制。
+- 优化 FFmpeg 实时进度回传：精确读取最终编码帧数用于 `vapc` 元数据写入，并支持母版渲染阶段实时文件体积与平滑进度展示。
+
+### Fixed
+- **修复 FFmpeg 8.x 中 `scale` 滤镜自动协商丢弃 Alpha 通道的问题**：在 `scale` 后显式锁定 `format=rgba`，并通过 `gbrap` 平面格式提取 Alpha 后在 RGB 空间执行 `overlay`，彻底确保半透明区域直通无黑边且 Alpha 灰阶 1:1 准确还原。
+- 修复中文界面下 `H.265 (HEVC)` 与 `整个合成` 分段按钮文字异常折行的问题。
+- 修复 Windows 解压跨平台安装包时中文脚本文件名可能乱码的问题（统一改为 ASCII 文件名）。
+
+## [1.0.0] - 2026-12-10
+
+### Added
+- 发布 **AE Alpha MP4 Exporter (H5 / KRN)** 首个完整 CEP 扩展版本（兼容 AE CC 2019–2025+，支持 macOS & Windows）。
+- 支持 **H5**、**KRN**、**H5 + KRN 双端** 三种导出模式；双端模式复用单次 AE 渲染结果连续编码两份视频。
+- 支持 **4 种 Alpha 拼接方向**（左RGB右Alpha / 左Alpha右RGB / 上RGB下Alpha / 上Alpha下RGB）、**Alpha 1/2 缩放**、**2/4/16px 像素对齐**。
+- 支持 **H.264 (`libx264`)** 与 **H.265 (`libx265` + `hvc1` tag)**、帧率自由选择、CRF 档位/滑块及目标码率控制、分辨率缩放、工作区/全合成范围切换、静音默认开关。
+- 内置纯 Node.js ISO BMFF **`vapc` Box 写入与校验器**（兼容标准 VAP 播放器规范）。
+- 支持项目面板多选合成自动切换 **批量导出队列**，并记住上次导出参数与目录。
+- 内置 **WebGL Shader 透明视频实时预览弹窗**（支持棋盘格 / 纯黑 / 纯白 / 洋红质检背景切换，H.265 支持一键调用系统播放器）。
+- 支持 FFmpeg 三层自动探测（手动路径 → 内置 `bin/` → 系统 PATH 与 Homebrew 常见目录）。
+- 提供 macOS / Windows 安装卸载脚本与 ZXP 签名打包脚本。
