@@ -19,9 +19,12 @@
   const ffmpegLocator = nodeRequire(path.join(clientDir, 'js', 'ffmpeg-locator.js'));
   const ffmpegBuilder = nodeRequire(path.join(clientDir, 'js', 'ffmpeg-builder.js'));
   const exporter = nodeRequire(path.join(clientDir, 'js', 'exporter.js'));
+  const updater = nodeRequire(path.join(clientDir, 'js', 'updater.js'));
 
   const presets = configMod.loadScenePresets(clientDir);
   let state = configMod.loadSavedState(presets);
+  const installedVersion = updater.getInstalledVersion(extensionRoot);
+  const installModeInfo = updater.detectInstallMode(extensionRoot);
 
   // Runtime state
   let aeContext = {
@@ -37,6 +40,9 @@
   let exportResults = [];
   let previewInstance = null;
   let currentPreviewItem = null;
+  let latestUpdateInfo = null;
+  let isUpdatingPlugin = false;
+  let updateCancelToken = null;
 
   const $ = (id) => document.getElementById(id);
 
@@ -241,6 +247,9 @@
     $('inputOutputDir').value = state.outputDir || '';
     $('selectConflict').value = state.conflictStrategy;
     $('inputFfmpegPath').value = state.customFfmpegPath || '';
+    $('inputUpdateMirror').value = state.updateMirrorPrefix || '';
+    $('pluginVersionPill').textContent = `v${installedVersion}`;
+    $('installModeHint').textContent = installModeInfo.label;
 
     // Per-scene controls
     $('codecGroup').querySelectorAll('.seg-btn').forEach((btn) => {
@@ -384,6 +393,189 @@
     }
     currentPreviewItem = null;
     $('previewModal').classList.add('hidden');
+  }
+
+  // ---- Auto-Update UI & Flow ----
+
+  function openExternalUrl(url) {
+    if (!url) return;
+    if (csInterface.openURLInDefaultBrowser(url)) return;
+    if (process.platform === 'darwin') {
+      execFile('open', [url], { windowsHide: true }, () => {});
+    } else if (process.platform === 'win32') {
+      execFile('cmd.exe', ['/c', 'start', '', url], { windowsHide: true }, () => {});
+    }
+  }
+
+  function renderUpdateBanner() {
+    const banner = $('updateBanner');
+    if (
+      latestUpdateInfo &&
+      latestUpdateInfo.hasUpdate &&
+      state.skippedUpdateVersion !== latestUpdateInfo.latestVersion
+    ) {
+      $('updateBannerText').textContent = `发现新版本 v${latestUpdateInfo.latestVersion}`;
+      banner.classList.remove('hidden');
+    } else {
+      banner.classList.add('hidden');
+    }
+  }
+
+  function openUpdateModal(info) {
+    if (!info) return;
+    latestUpdateInfo = info;
+    $('updateModalTitle').textContent = `发现新版本 v${info.latestVersion}`;
+    $('updateModalSubtitle').textContent = `当前 v${info.currentVersion} → 最新 v${info.latestVersion}`;
+    $('updateModeBadge').textContent = (info.installMode && info.installMode.label) || installModeInfo.label;
+    $('updateNotesBox').textContent = info.releaseNotes || '暂无更新说明。';
+
+    $('updateProgressBox').classList.add('hidden');
+    $('updateErrorBanner').classList.add('hidden');
+    $('updateSuccessBanner').classList.add('hidden');
+    $('btnReloadPanel').classList.add('hidden');
+    $('btnCancelUpdate').classList.add('hidden');
+
+    const startBtn = $('btnStartUpdate');
+    startBtn.classList.remove('hidden');
+    startBtn.disabled = false;
+    if (info.installMode && info.installMode.mode === 'pkg-installer') {
+      startBtn.textContent = '下载并打开安装向导';
+    } else if (info.installMode && info.installMode.mode === 'dev-symlink') {
+      startBtn.textContent = '开发软链模式 (请 git pull)';
+      startBtn.disabled = true;
+    } else {
+      startBtn.textContent = '立即更新';
+    }
+
+    $('updateModal').classList.remove('hidden');
+  }
+
+  function closeUpdateModal() {
+    if (isUpdatingPlugin && updateCancelToken) {
+      updateCancelToken.cancel();
+    }
+    $('updateModal').classList.add('hidden');
+  }
+
+  async function runCheckForUpdates(manual) {
+    if (!manual && !updater.shouldAutoCheck(state.lastUpdateCheckAt)) {
+      return;
+    }
+
+    if (manual) {
+      $('btnCheckUpdateManual').disabled = true;
+      $('updateCheckStatus').textContent = '正在检查 GitHub 最新版本...';
+    }
+
+    try {
+      const info = await updater.checkForUpdates({
+        extensionRoot,
+        currentVersion: installedVersion,
+        installMode: installModeInfo
+      });
+
+      state.lastUpdateCheckAt = Date.now();
+      configMod.saveState(state);
+
+      latestUpdateInfo = info;
+      renderUpdateBanner();
+
+      if (manual) {
+        if (info.hasUpdate) {
+          $('updateCheckStatus').textContent = `发现新版本 v${info.latestVersion}！`;
+          // Clear skip if user manually checks
+          state.skippedUpdateVersion = '';
+          configMod.saveState(state);
+          renderUpdateBanner();
+          openUpdateModal(info);
+        } else {
+          $('updateCheckStatus').textContent = `当前已是最新版本 (v${info.currentVersion})`;
+        }
+      }
+    } catch (err) {
+      // Auto-check fails silently so offline users are never interrupted
+      if (manual) {
+        $('updateCheckStatus').textContent = `检查更新失败：${err.message}（可尝试配置镜像前缀或手动访问 GitHub）`;
+      }
+    } finally {
+      if (manual) {
+        $('btnCheckUpdateManual').disabled = false;
+      }
+    }
+  }
+
+  async function executePluginUpdate() {
+    if (isUpdatingPlugin || !latestUpdateInfo) return;
+    isUpdatingPlugin = true;
+    updateCancelToken = exporter.createCancelToken();
+
+    $('updateErrorBanner').classList.add('hidden');
+    $('updateSuccessBanner').classList.add('hidden');
+    $('updateProgressBox').classList.remove('hidden');
+    $('updateProgressFill').style.width = '5%';
+    $('updatePctText').textContent = '5%';
+    $('updateStageBadge').textContent = '准备中';
+    $('updateDetailText').textContent = '正在连接下载源...';
+
+    $('btnStartUpdate').classList.add('hidden');
+    $('btnCancelUpdate').classList.remove('hidden');
+
+    const stageLabels = {
+      downloading: '下载中',
+      verifying: 'SHA256 校验',
+      extracting: '解压校验',
+      installing: '原地替换',
+      'launching-installer': '打开安装向导',
+      done: '更新完成'
+    };
+
+    try {
+      const res = await updater.performUpdate({
+        updateInfo: latestUpdateInfo,
+        extensionRoot,
+        mirrorPrefix: state.updateMirrorPrefix,
+        cancelToken: updateCancelToken,
+        onStatus: ({ stage, percent, detail }) => {
+          $('updateStageBadge').textContent = stageLabels[stage] || stage;
+          $('updatePctText').textContent = `${percent}%`;
+          $('updateProgressFill').style.width = `${percent}%`;
+          $('updateDetailText').textContent = detail || '';
+        }
+      });
+
+      if (!res.ok) {
+        $('updateErrorBanner').textContent = res.error || '更新未能执行';
+        $('updateErrorBanner').classList.remove('hidden');
+        $('btnStartUpdate').classList.remove('hidden');
+        return;
+      }
+
+      $('updateBanner').classList.add('hidden');
+
+      if (res.mode === 'hot-replace') {
+        $('updateSuccessBanner').textContent = res.requiresAERestart
+          ? `已成功更新至 v${res.newVersion}${res.preservedBin ? '（已保留 bin/ 中的 FFmpeg）' : ''}！因宿主脚本有更新，建议重启 After Effects 使其完全生效，也可先点击下方重载面板。`
+          : `已成功更新至 v${res.newVersion}${res.preservedBin ? '（已保留 bin/ 中的 FFmpeg）' : ''}！点击下方「立即重载面板」即可使用新版本。`;
+        $('updateSuccessBanner').classList.remove('hidden');
+        $('btnReloadPanel').classList.remove('hidden');
+      } else {
+        $('updateSuccessBanner').textContent =
+          `已下载 v${res.newVersion} 并打开 macOS 安装向导，请按系统提示完成覆盖安装后重启 After Effects。`;
+        $('updateSuccessBanner').classList.remove('hidden');
+      }
+    } catch (err) {
+      if (err && err.message === 'UPDATE_CANCELLED') {
+        $('updateProgressBox').classList.add('hidden');
+      } else {
+        $('updateErrorBanner').textContent = `更新失败：${err ? err.message : '未知错误'}（可尝试在高级设置填写镜像前缀，或点击「浏览器下载」）`;
+        $('updateErrorBanner').classList.remove('hidden');
+      }
+      $('btnStartUpdate').classList.remove('hidden');
+    } finally {
+      isUpdatingPlugin = false;
+      updateCancelToken = null;
+      $('btnCancelUpdate').classList.add('hidden');
+    }
   }
 
   // ---- Actions ----
@@ -742,6 +934,47 @@
 
     $('btnRecheckFfmpeg').addEventListener('click', detectFFmpeg);
 
+    // Auto-update controls
+    $('btnCheckUpdateManual').addEventListener('click', () => runCheckForUpdates(true));
+    $('inputUpdateMirror').addEventListener('change', (e) => {
+      state.updateMirrorPrefix = e.target.value.trim();
+      configMod.saveState(state);
+    });
+    $('btnOpenUpdateModal').addEventListener('click', () => {
+      if (latestUpdateInfo) openUpdateModal(latestUpdateInfo);
+    });
+    $('btnDismissUpdate').addEventListener('click', () => {
+      if (latestUpdateInfo) {
+        state.skippedUpdateVersion = latestUpdateInfo.latestVersion;
+        configMod.saveState(state);
+      }
+      renderUpdateBanner();
+    });
+    $('btnCloseUpdateModal').addEventListener('click', closeUpdateModal);
+    $('updateModal').addEventListener('click', (e) => {
+      if (e.target === $('updateModal') && !isUpdatingPlugin) closeUpdateModal();
+    });
+    $('btnUpdateOpenBrowser').addEventListener('click', () => {
+      const url = (latestUpdateInfo && latestUpdateInfo.htmlUrl)
+        || `https://github.com/${updater.DEFAULT_REPO}/releases/latest`;
+      openExternalUrl(url);
+    });
+    $('btnUpdateSkipVersion').addEventListener('click', () => {
+      if (latestUpdateInfo) {
+        state.skippedUpdateVersion = latestUpdateInfo.latestVersion;
+        configMod.saveState(state);
+      }
+      renderUpdateBanner();
+      closeUpdateModal();
+    });
+    $('btnStartUpdate').addEventListener('click', executePluginUpdate);
+    $('btnCancelUpdate').addEventListener('click', () => {
+      if (updateCancelToken) updateCancelToken.cancel();
+    });
+    $('btnReloadPanel').addEventListener('click', () => {
+      window.location.reload();
+    });
+
     $('btnResetScenePreset').addEventListener('click', () => {
       configMod.resetSceneToPreset(state, presets, editingScene);
       configMod.saveState(state);
@@ -807,4 +1040,6 @@
   renderSceneControls();
   detectFFmpeg();
   refreshAEContext();
+  // Quiet background update check (respects 24h cooldown & fails silently offline)
+  setTimeout(() => runCheckForUpdates(false), 1200);
 })();

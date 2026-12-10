@@ -5,14 +5,15 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 PLUGIN_SRC="$REPO_ROOT/plugin"
 DIST_DIR="$REPO_ROOT/dist"
-VERSION="1.0.1"
+VERSION="1.1.0"
 EXT_ID="com.alpha.mp4exporter"
 
 PKG_OUT="$DIST_DIR/AlphaMP4Exporter-${VERSION}-macOS.pkg"
 ZIP_OUT="$DIST_DIR/AlphaMP4Exporter-${VERSION}.zip"
+SUMS_OUT="$DIST_DIR/SHA256SUMS.txt"
 
 mkdir -p "$DIST_DIR"
-rm -f "$PKG_OUT" "$ZIP_OUT"
+rm -f "$PKG_OUT" "$ZIP_OUT" "$SUMS_OUT"
 
 TMP_WORK="$(mktemp -d)"
 trap 'rm -rf "$TMP_WORK"' EXIT
@@ -138,6 +139,17 @@ EOF
 echo "==> 正在构建跨平台分发压缩包: $ZIP_OUT"
 (cd "$TMP_WORK" && zip -rq "$ZIP_OUT" "AlphaMP4Exporter-${VERSION}")
 
+echo "==> 正在生成 SHA256 校验清单: $SUMS_OUT"
+(
+  cd "$DIST_DIR"
+  if command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 "AlphaMP4Exporter-${VERSION}-macOS.pkg" "AlphaMP4Exporter-${VERSION}.zip" > "$SUMS_OUT"
+  else
+    sha256sum "AlphaMP4Exporter-${VERSION}-macOS.pkg" "AlphaMP4Exporter-${VERSION}.zip" > "$SUMS_OUT"
+  fi
+)
+
 echo ""
 echo "✅ 安装包构建完成："
-ls -lh "$PKG_OUT" "$ZIP_OUT"
+ls -lh "$PKG_OUT" "$ZIP_OUT" "$SUMS_OUT"
+cat "$SUMS_OUT"

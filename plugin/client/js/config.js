@@ -28,6 +28,9 @@ function createDefaultState(presets) {
     outputDir: '',
     conflictStrategy: 'increment', // 'increment' | 'overwrite'
     customFfmpegPath: '',
+    updateMirrorPrefix: '',
+    lastUpdateCheckAt: 0,
+    skippedUpdateVersion: '',
     // Active scene settings (synced when switching between H5 & KRN, preserved separately per scene!)
     sceneConfigs: {
       h5: Object.assign({}, h5),
@@ -58,6 +61,9 @@ function loadSavedState(presets) {
       outputDir: typeof saved.outputDir === 'string' ? saved.outputDir : '',
       conflictStrategy: saved.conflictStrategy === 'overwrite' ? 'overwrite' : 'increment',
       customFfmpegPath: typeof saved.customFfmpegPath === 'string' ? saved.customFfmpegPath : '',
+      updateMirrorPrefix: typeof saved.updateMirrorPrefix === 'string' ? saved.updateMirrorPrefix : '',
+      lastUpdateCheckAt: Number(saved.lastUpdateCheckAt) || 0,
+      skippedUpdateVersion: typeof saved.skippedUpdateVersion === 'string' ? saved.skippedUpdateVersion : '',
       sceneConfigs: {
         h5: Object.assign({}, defaults.sceneConfigs.h5, (saved.sceneConfigs && saved.sceneConfigs.h5) || {}),
         krn: Object.assign({}, defaults.sceneConfigs.krn, (saved.sceneConfigs && saved.sceneConfigs.krn) || {})

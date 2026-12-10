@@ -8,7 +8,7 @@
   <img src="https://img.shields.io/badge/After%20Effects-CC%202019--2025%2B-9999FF?style=flat-square" alt="After Effects" />
   <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows-3b82f6?style=flat-square" alt="Platform" />
   <img src="https://img.shields.io/badge/Scenes-H5%20%26%20KRN%20(VAP)-8b5cf6?style=flat-square" alt="Scenes" />
-  <img src="https://img.shields.io/badge/Version-v1.0.1-22c55e?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/Version-v1.1.0-22c55e?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/License-MIT-f59e0b?style=flat-square" alt="License" />
 </p>
 
@@ -34,6 +34,9 @@
   - 导出完成立刻在 AE 面板内通过 WebGL Shader 实时分离 RGB 与 Alpha，支持 **棋盘格 / 纯黑 / 纯白 / 洋红质检** 背景切换检查羽化边缘；H.265 支持一键调用系统播放器查看。
 - **零构建配置化架构**
   - 所有场景默认值抽离在 [`plugin/client/presets/scenes.json`](./plugin/client/presets/scenes.json)，业务团队可按自家播放器协议直接改 JSON 对齐，无需编译打包。
+- **内置自动更新（智能混合 + 安全校验）**
+  - 启动面板每 24 小时后台静默检查 GitHub Releases（离线静默跳过不打扰），支持查看更新日志、跳过版本与手动检查；
+  - 用户目录安装（macOS 用户目录 / Windows）支持后台下载 `.zip` + `SHA256SUMS.txt` 校验 + 备份回滚 + 原地热替换（自动保留 `bin/` 内置 FFmpeg）；macOS 系统目录 `.pkg` 安装自动下载新版 `.pkg` 并唤起原生安装向导；支持自定义国内下载镜像加速前缀。
 
 ---
 
@@ -67,8 +70,8 @@
 
 前往本仓库 **[Releases 页面](../../releases)** 下载最新版安装包：
 
-- **macOS**：下载 `AlphaMP4Exporter-1.0.1-macOS.pkg`，双击按向导安装（若系统提示未验证开发者，右键该文件选择「打开」即可）。安装过程会自动开启 Adobe CEP `PlayerDebugMode`。
-- **Windows / macOS 免密码安装**：下载 `AlphaMP4Exporter-1.0.1.zip` 并解压：
+- **macOS**：下载 `AlphaMP4Exporter-1.1.0-macOS.pkg`，双击按向导安装（若系统提示未验证开发者，右键该文件选择「打开」即可）。安装过程会自动开启 Adobe CEP `PlayerDebugMode`。
+- **Windows / macOS 免密码安装**：下载 `AlphaMP4Exporter-1.1.0.zip` 并解压：
   - macOS 双击 `install-macOS.command`
   - Windows 双击 `install-Windows.bat`
 
@@ -111,18 +114,22 @@ Windows 直接双击运行 `scripts\install-win.bat`。
 
 - **微调 H5 / KRN 默认规范**：直接编辑 [`plugin/client/presets/scenes.json`](./plugin/client/presets/scenes.json) 中的 `scenes.h5.defaults` 或 `scenes.krn.defaults`。
 - **远程调试面板**：开发软链安装后，在 Chrome 访问 `http://localhost:8099` 即可使用 DevTools 调试 CEP 面板。
-- **构建安装包**：
+- **构建安装包与一键发版**：
   ```bash
-  # 构建 macOS .pkg 与跨平台 .zip 到 dist/
+  # 构建 macOS .pkg、跨平台 .zip 与 SHA256SUMS.txt 到 dist/
   ./scripts/build-installer.sh
+
+  # 一键发版：同步版本号 -> 跑全量测试 -> 构建安装包与 SHA256 -> 推送并创建 GitHub Release
+  ./scripts/release.sh 1.2.0
 
   # 构建 ZXP（需本机配置 Adobe ZXPSignCmd）
   ZXPSIGNCMD=/path/to/ZXPSignCmd ./scripts/package-zxp.sh
   ```
-- **运行自动化测试**（含真实 FFmpeg 端到端转码、像素级 Straight RGB/Alpha 校验与 `vapc` Box 解析测试）：
+- **运行自动化测试**（含真实 FFmpeg 端到端转码、像素级 Straight RGB/Alpha 校验、`vapc` Box 解析及热更新模拟测试）：
   ```bash
   node tests/test-ffmpeg-builder.js
   node tests/test-vapc-injector.js
+  node tests/test-updater.js
   node tests/test-e2e-ffmpeg.js
   ```
 
@@ -156,6 +163,7 @@ Windows 直接双击运行 `scripts\install-win.bat`。
 
 | 版本 | 日期 | 主要更新 |
 | :--- | :--- | :--- |
+| **v1.1.0** | 2026-12-10 | 新增插件自动更新功能（24h 静默检查、智能混合原地热更新 / `.pkg` 安装向导唤起、SHA256 完整性校验、备份回滚、`bin/` 保留、开发软链防误覆盖、可选国内镜像加速前缀）与 `scripts/release.sh` 一键发版脚本。 |
 | **v1.0.1** | 2026-12-10 | 适配中文及新版 AE 内置带 Alpha 模板直出 ProRes 4444 无损母版（大幅提速，自动回退序列帧）；修复 FFmpeg `scale` 自动协商丢弃 Alpha 通道问题并通过像素级测试验证零黑边；修复面板按钮折行；新增 macOS `.pkg` 与跨平台 `.zip` 一键安装包。 |
 | **v1.0.0** | 2026-12-10 | 首个正式版本发布：支持 H5 / KRN / 双端复用导出、4 种 Alpha 拼接布局、1/2 Alpha 缩放、VAP `vapc` Box 注入、H.264/H.265、多合成批量导出、内置 WebGL 透明预览、FFmpeg 三层自动探测。 |
 

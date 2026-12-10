@@ -920,3 +920,129 @@ html, body {
   display: flex;
   gap: 6px;
 }
+
+/* Auto-Update Banner & Modal */
+.update-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px;
+  background: linear-gradient(90deg, rgba(59, 130, 246, 0.2), rgba(139, 92, 246, 0.2));
+  border-bottom: 1px solid rgba(96, 165, 250, 0.35);
+  flex-shrink: 0;
+}
+
+.update-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.update-badge {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--accent);
+  color: #ffffff;
+  letter-spacing: 0.4px;
+  flex-shrink: 0;
+}
+
+.update-banner-text {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #dbeafe;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.update-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.update-banner-btn {
+  border: 1px solid rgba(147, 197, 253, 0.55);
+  background: rgba(59, 130, 246, 0.28);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.update-banner-btn:hover {
+  background: var(--accent);
+}
+
+.update-banner-skip {
+  border: none;
+  background: transparent;
+  color: #a1a1aa;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.update-banner-skip:hover {
+  color: #ffffff;
+}
+
+.update-modal-panel {
+  max-width: 440px;
+}
+
+.update-modal-body {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.update-notes-box {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 9px 10px;
+  max-height: 180px;
+  overflow-y: auto;
+  font-family: inherit;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: text;
+}
+
+.success-banner {
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
+  background: var(--success-soft);
+  border: 1px solid rgba(34, 197, 94, 0.4);
+  color: #86efac;
+  font-size: 11px;
+  word-break: break-word;
+}
+
+.update-modal-footer {
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.update-footer-left,
+.update-footer-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

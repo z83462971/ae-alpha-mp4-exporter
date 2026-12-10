@@ -2,6 +2,20 @@
 
 所有重要版本变更都将记录在本文件中。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本规范。
 
+## [1.1.0] - 2026-12-10
+
+### Added
+- **新增插件自动更新功能（`plugin/client/js/updater.js`）**：
+  - **24 小时静默检查**：打开面板时后台查询 GitHub Releases 最新版本（断网/超时静默跳过，绝不弹窗打扰），发现新版时在顶部展示轻量更新提示条（支持查看日志、立即更新、跳过该版本）。
+  - **智能混合更新执行**：用户目录安装（macOS 用户目录 / Windows）时后台下载 `.zip` 原地热替换并支持一键重载面板（自动检测 `host.jsx` / `manifest.xml` 变更提示是否需重启 AE）；macOS 只读系统目录（`.pkg` 安装）时自动下载新版 `.pkg` 并唤起原生安装向导。
+  - **安全校验与保护**：自动校验 Release 附带的 `SHA256SUMS.txt` 与解压目录完整性；原地替换前自动备份并在异常时回滚；自动保留用户手动放入 `plugin/bin/` 的 FFmpeg 二进制；识别开发软链模式避免误覆盖本地 Git 源码。
+  - **网络加速与兜底**：高级设置新增当前版本展示、「手动检查更新」按钮及可选「下载镜像加速前缀」（如国内代理前缀），下载失败时可一键跳转浏览器下载。
+- **新增一键发版脚本（`scripts/release.sh`）**：自动同步版本号、运行全量测试、构建 `.pkg`/`.zip`、生成 `SHA256SUMS.txt` 并发布至 GitHub Releases。
+- 新增自动更新模块完整单元测试与端到端模拟 HTTP 重定向热更新测试（`tests/test-updater.js`）。
+
+### Changed
+- `scripts/build-installer.sh` 构建产物同步生成 `dist/SHA256SUMS.txt` 校验清单。
+
 ## [1.0.1] - 2026-12-10
 
 ### Added

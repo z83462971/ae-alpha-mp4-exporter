@@ -23,6 +23,18 @@
       </div>
     </header>
 
+    <!-- Non-intrusive Auto-Update Banner (shown only when a new version is found) -->
+    <div id="updateBanner" class="update-banner hidden">
+      <div class="update-banner-left">
+        <span class="update-badge">NEW</span>
+        <span id="updateBannerText" class="update-banner-text">发现新版本 v1.1.0</span>
+      </div>
+      <div class="update-banner-actions">
+        <button type="button" id="btnOpenUpdateModal" class="update-banner-btn">查看更新</button>
+        <button type="button" id="btnDismissUpdate" class="update-banner-skip" title="跳过此版本">跳过</button>
+      </div>
+    </div>
+
     <!-- Scrollable Main Body -->
     <main class="app-body">
       <!-- Target Comp Card -->
@@ -265,6 +277,22 @@
             <div id="ffmpegDetailText" class="hint-block"></div>
           </div>
 
+          <div class="divider"></div>
+
+          <div class="field-block">
+            <div class="card-row space-between">
+              <label class="field-label">版本与自动更新</label>
+              <span id="pluginVersionPill" class="value-chip">v1.1.0</span>
+            </div>
+            <div class="card-row space-between">
+              <span id="installModeHint" class="hint-inline">检测安装模式...</span>
+              <button type="button" id="btnCheckUpdateManual" class="secondary-btn compact-btn">检查更新</button>
+            </div>
+            <div id="updateCheckStatus" class="hint-block"></div>
+            <label class="sub-label" for="inputUpdateMirror">下载镜像加速前缀（可选，国内访问 GitHub 较慢时填写）</label>
+            <input id="inputUpdateMirror" type="text" class="input-text" placeholder="留空直连 GitHub，例如 https://ghfast.top/" />
+          </div>
+
           <div class="advanced-footer">
             <button type="button" id="btnResetScenePreset" class="secondary-btn full-width">恢复当前场景默认预设</button>
           </div>
@@ -334,6 +362,53 @@
         <div class="playback-bar">
           <button type="button" id="btnPreviewPlayPause" class="secondary-btn compact-btn">暂停</button>
           <button type="button" id="btnPreviewReveal" class="secondary-btn compact-btn">定位文件</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Auto-Update Modal -->
+  <div id="updateModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-panel update-modal-panel">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <span class="modal-title" id="updateModalTitle">发现新版本</span>
+          <span class="modal-subtitle" id="updateModalSubtitle">v1.0.1 → v1.1.0</span>
+        </div>
+        <button type="button" id="btnCloseUpdateModal" class="icon-btn" title="关闭">✕</button>
+      </div>
+
+      <div class="update-modal-body">
+        <div class="card-row space-between">
+          <span class="section-label">更新说明</span>
+          <span id="updateModeBadge" class="geometry-badge">--</span>
+        </div>
+        <pre id="updateNotesBox" class="update-notes-box">加载中...</pre>
+
+        <div id="updateProgressBox" class="progress-box hidden">
+          <div class="progress-header">
+            <span id="updateStageBadge" class="phase-badge">下载中</span>
+            <span id="updatePctText" class="progress-pct">0%</span>
+          </div>
+          <div class="progress-track">
+            <div id="updateProgressFill" class="progress-fill" style="width: 0%"></div>
+          </div>
+          <div id="updateDetailText" class="progress-detail">准备下载更新包...</div>
+        </div>
+
+        <div id="updateErrorBanner" class="error-banner hidden"></div>
+        <div id="updateSuccessBanner" class="success-banner hidden"></div>
+      </div>
+
+      <div class="update-modal-footer">
+        <div class="update-footer-left">
+          <button type="button" id="btnUpdateOpenBrowser" class="secondary-btn compact-btn">浏览器下载</button>
+          <button type="button" id="btnUpdateSkipVersion" class="link-btn">跳过此版本</button>
+        </div>
+        <div class="update-footer-right">
+          <button type="button" id="btnStartUpdate" class="primary-btn compact-btn">立即更新</button>
+          <button type="button" id="btnCancelUpdate" class="danger-btn compact-btn hidden">取消</button>
+          <button type="button" id="btnReloadPanel" class="primary-btn compact-btn hidden">立即重载面板</button>
         </div>
       </div>
     </div>
