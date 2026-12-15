@@ -1,6 +1,6 @@
 {
-  "version": "1.0.0",
-  "description": "H5 与 KRN 透明 MP4 场景预设配置。后续如需与内部序列帧转换平台 1:1 对齐，直接调整此文件中的字段即可生效。",
+  "version": "1.1.0",
+  "description": "H5 / KRN 透明 MP4、WebP 透明动图与 PNG 序列场景预设配置。后续如需与内部序列帧转换平台 1:1 对齐，直接调整此文件中的字段即可生效。",
   "qualityPresets": {
     "high": {
       "label": "高画质",
@@ -19,6 +19,20 @@
       "crfH264": 28,
       "crfH265": 32,
       "bitrateKbps": 1000
+    }
+  },
+  "webpQualityPresets": {
+    "high": {
+      "label": "高画质",
+      "quality": 90
+    },
+    "balanced": {
+      "label": "均衡推荐",
+      "quality": 75
+    },
+    "compact": {
+      "label": "高压缩",
+      "quality": 55
     }
   },
   "layouts": [
@@ -46,7 +60,7 @@
   "scenes": {
     "h5": {
       "id": "h5",
-      "name": "H5 场景",
+      "name": "H5 MP4",
       "fileSuffix": "h5",
       "summary": "Web / WebView 高兼容方案：H.264 + 左RGB右Alpha + 纯MP4 + faststart",
       "defaults": {
@@ -66,7 +80,7 @@
     },
     "krn": {
       "id": "krn",
-      "name": "KRN 场景",
+      "name": "KRN MP4",
       "fileSuffix": "krn",
       "summary": "客户端 / RN 端上方案：支持 H.264/H.265、16px 对齐、可选 Alpha 1/2 缩放与 VAP vapc 元数据",
       "defaults": {
@@ -82,6 +96,49 @@
         "encodePreset": "medium",
         "h264Profile": "high",
         "includeAudio": false
+      }
+    },
+    "webp": {
+      "id": "webp",
+      "name": "WebP 动图",
+      "fileSuffix": "",
+      "summary": "原生透明通道 WebP 动图：独立帧率/最大帧数、缩放倍数、画质/无损、循环次数与智能体积控制",
+      "defaults": {
+        "fpsMode": "comp",
+        "customFps": 15,
+        "maxFramesEnabled": false,
+        "maxFrames": 60,
+        "scaleMode": "multiplier",
+        "scaleMultiplier": 1,
+        "customWidth": "",
+        "customHeight": "",
+        "qualityTier": "balanced",
+        "quality": 75,
+        "lossless": false,
+        "loopMode": "infinite",
+        "loopCount": 0,
+        "compressionLevel": 4,
+        "preset": "default",
+        "targetSizeEnabled": false,
+        "targetSizeKB": 500,
+        "minQuality": 30,
+        "autoDegradeFallback": true
+      }
+    },
+    "pngseq": {
+      "id": "pngseq",
+      "name": "PNG 序列",
+      "fileSuffix": "png",
+      "summary": "标准无损 32-bit Straight-Alpha PNG 序列：独立帧率与缩放倍数，输出到「名称_png/名称_00000.png」独立子目录",
+      "defaults": {
+        "fpsMode": "comp",
+        "customFps": 30,
+        "maxFramesEnabled": false,
+        "maxFrames": 60,
+        "scaleMode": "multiplier",
+        "scaleMultiplier": 1,
+        "customWidth": "",
+        "customHeight": ""
       }
     }
   }

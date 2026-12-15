@@ -65,10 +65,17 @@ function decompressGzipFile(gzPath, outPath) {
 function clearMacQuarantine(filePath) {
   if (process.platform !== 'darwin') return Promise.resolve();
   return new Promise((resolve) => {
-    execFile('xattr', ['-d', 'com.apple.quarantine', filePath], () => {
-      // Ignore error when quarantine attribute does not exist
+    try {
+      const child = execFile('xattr', ['-d', 'com.apple.quarantine', filePath], () => {
+        // Ignore error when quarantine attribute does not exist or xattr is restricted
+        resolve();
+      });
+      if (child && typeof child.on === 'function') {
+        child.on('error', () => resolve());
+      }
+    } catch (e) {
       resolve();
-    });
+    }
   });
 }
 
@@ -103,36 +110,44 @@ async function runFullDiagnostics(options) {
         detail: '未检测到可用的 FFmpeg，请点击下方「一键安装 FFmpeg」自动部署（免 Homebrew / 免密码）。'
       };
 
-  // 2. Codecs check
+  // 2. Codecs check (H.264 / H.265 / WebP)
   let codecItem;
+  const webpReady = Boolean(ffmpegInfo.hasLibwebp || ffmpegInfo.hasImg2webp);
+  const webpEngineLabel = ffmpegInfo.hasLibwebp
+    ? 'FFmpeg (libwebp)'
+    : (ffmpegInfo.hasImg2webp ? 'img2webp 降级兼容' : '缺失');
+
   if (!ffmpegInfo.found) {
     codecItem = {
       id: 'codecs',
-      title: '视频编码器 (H.264 / H.265)',
+      title: '视频与动图编码器 (H.264 / H.265 / WebP)',
       status: 'error',
       badge: '等待 FFmpeg',
-      detail: '需先安装 FFmpeg 后方可检测 libx264 / libx265 编码器支持。'
+      detail: '需先安装 FFmpeg 后方可检测 libx264 / libx265 / libwebp 编码器支持。'
     };
-  } else if (ffmpegInfo.hasLibx264 && ffmpegInfo.hasLibx265) {
+  } else if (ffmpegInfo.hasLibx264 && ffmpegInfo.hasLibx265 && webpReady) {
     codecItem = {
       id: 'codecs',
-      title: '视频编码器 (H.264 / H.265)',
+      title: '视频与动图编码器 (H.264 / H.265 / WebP)',
       status: 'ok',
-      badge: 'x264 + x265 完备',
-      detail: '已支持 libx264（H5/KRN 通用）与 libx265（KRN HEVC 高压缩）。'
+      badge: 'x264 + x265 + WebP',
+      detail: `已支持 libx264、libx265 及 WebP 透明动图（当前 WebP 引擎：${webpEngineLabel}）。`
     };
   } else if (ffmpegInfo.hasLibx264) {
+    const missing = [];
+    if (!ffmpegInfo.hasLibx265) missing.push('libx265 (KRN H.265)');
+    if (!webpReady) missing.push('libwebp / img2webp (WebP 导出)');
     codecItem = {
       id: 'codecs',
-      title: '视频编码器 (H.264 / H.265)',
+      title: '视频与动图编码器 (H.264 / H.265 / WebP)',
       status: 'warn',
-      badge: '仅支持 H.264',
-      detail: '支持 libx264（H5/KRN H.264 正常），缺少 libx265；如需 KRN H.265 可点击「一键安装 FFmpeg」。'
+      badge: webpReady ? '缺 H.265' : '缺 WebP 编码器',
+      detail: `已支持 libx264，缺少 ${missing.join('、')}；点击「一键安装 FFmpeg」可部署完整静态版（macOS 也可执行 brew install webp）。`
     };
   } else {
     codecItem = {
       id: 'codecs',
-      title: '视频编码器 (H.264 / H.265)',
+      title: '视频与动图编码器 (H.264 / H.265 / WebP)',
       status: 'error',
       badge: '缺少 libx264',
       detail: '当前 FFmpeg 未编译 libx264 编码器，建议点击「一键安装 FFmpeg」替换为完整静态版。'
@@ -272,7 +287,8 @@ async function finalizeGzippedBinary(gzPath, destDir, binaryName, onProgress) {
       path: finalBin,
       version: probe.version,
       hasLibx264: probe.hasLibx264,
-      hasLibx265: probe.hasLibx265
+      hasLibx265: probe.hasLibx265,
+      hasLibwebp: probe.hasLibwebp
     };
   } finally {
     try {

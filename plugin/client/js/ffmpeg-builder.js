@@ -232,10 +232,311 @@ function buildFfmpegArgs(options) {
   };
 }
 
+const VALID_WEBP_PRESETS = ['default', 'picture', 'drawing', 'icon', 'text', 'photo', 'none'];
+
+/**
+ * Compute target integer pixel dimensions for WebP / PNG sequence / Single Frame
+ * supporting multiplier (0.1x-2.0x), percentage, custom W/H, and an extra fallback multiplier.
+ */
+function computeScaledDimensions(params) {
+  const srcW = Math.max(1, Math.round(Number(params.sourceWidth) || 1));
+  const srcH = Math.max(1, Math.round(Number(params.sourceHeight) || 1));
+  const extraMult = Math.max(0.1, Math.min(2.0, Number(params.extraMultiplier) || 1));
+
+  let targetW = srcW;
+  let targetH = srcH;
+
+  if (params.scaleMode === 'custom') {
+    const cw = Number(params.customWidth) || 0;
+    const ch = Number(params.customHeight) || 0;
+    if (cw > 0 && ch > 0) {
+      targetW = cw;
+      targetH = ch;
+    } else if (cw > 0) {
+      targetW = cw;
+      targetH = (srcH * cw) / srcW;
+    } else if (ch > 0) {
+      targetH = ch;
+      targetW = (srcW * ch) / srcH;
+    }
+  } else if (params.scaleMode === 'percent') {
+    const pct = Math.max(10, Math.min(200, Number(params.scalePercent) || 100));
+    targetW = (srcW * pct) / 100;
+    targetH = (srcH * pct) / 100;
+  } else {
+    const mult = Math.max(0.1, Math.min(2.0, Number(params.scaleMultiplier) || 1));
+    targetW = srcW * mult;
+    targetH = srcH * mult;
+  }
+
+  targetW = targetW * extraMult;
+  targetH = targetH * extraMult;
+
+  const width = Math.max(1, Math.round(targetW));
+  const height = Math.max(1, Math.round(targetH));
+  const effectiveMultiplier = Number((width / srcW).toFixed(3));
+
+  return { width, height, effectiveMultiplier };
+}
+
+/**
+ * Compute target FPS for WebP / PNG sequence, optionally capped by maxFrames
+ * so total duration stays accurate while evenly downsampling frames.
+ */
+function computeEffectiveFps(params) {
+  const compFps = Math.max(1, Number(params.compFps) || 30);
+  const durationSec = Math.max(0, Number(params.durationSec) || 0);
+
+  let baseFps = compFps;
+  if (params.fpsMode === 'custom') {
+    const v = Number(params.customFps);
+    baseFps = v >= 1 && v <= 120 ? v : compFps;
+  } else if (params.fpsMode && params.fpsMode !== 'comp') {
+    const presetVal = Number(params.fpsMode);
+    if (presetVal >= 1 && presetVal <= 120) {
+      baseFps = presetVal;
+    }
+  }
+
+  let outputFps = baseFps;
+  let cappedByMaxFrames = false;
+  const maxFramesEnabled = Boolean(params.maxFramesEnabled);
+  const maxFrames = Math.max(1, Math.round(Number(params.maxFrames) || 60));
+
+  if (maxFramesEnabled && durationSec > 0) {
+    const rawEst = Math.max(1, Math.round(durationSec * baseFps));
+    if (rawEst > maxFrames) {
+      outputFps = Math.max(1, Number((maxFrames / durationSec).toFixed(3)));
+      cappedByMaxFrames = true;
+    }
+  }
+
+  const estimatedFrames = durationSec > 0
+    ? Math.max(1, Math.round(durationSec * outputFps))
+    : 1;
+
+  return {
+    baseFps,
+    outputFps,
+    estimatedFrames,
+    cappedByMaxFrames
+  };
+}
+
+function resolveLoopCount(loopMode, loopCount) {
+  if (loopMode === 'once') return 1;
+  if (loopMode === 'custom') {
+    return Math.max(0, Math.round(Number(loopCount) || 0));
+  }
+  return 0; // infinite loop
+}
+
+/**
+ * Build FFmpeg CLI arguments for native transparent animated WebP (libwebp_anim).
+ */
+function buildWebpFfmpegArgs(options) {
+  const dims = computeScaledDimensions(options);
+  const inputMode = options.inputMode === 'video' ? 'video' : 'sequence';
+  const inputFps = Math.max(1, Number(options.inputFps) || 30);
+  const outputFps = Math.max(1, Number(options.outputFps) || inputFps);
+  const startNumber = Math.max(0, Number(options.startNumber) || 0);
+  const lossless = Boolean(options.lossless);
+  const quality = Math.max(0, Math.min(100, Math.round(Number(options.quality != null ? options.quality : 75))));
+  const compressionLevel = Math.max(0, Math.min(6, Math.round(Number(options.compressionLevel != null ? options.compressionLevel : 4))));
+  const preset = VALID_WEBP_PRESETS.includes(options.preset) ? options.preset : 'default';
+  const loop = resolveLoopCount(options.loopMode, options.loopCount);
+
+  const vfParts = ['format=rgba'];
+  if (Math.abs(outputFps - inputFps) > 0.001) {
+    vfParts.push(`fps=${outputFps}`);
+  }
+  vfParts.push(`scale=${dims.width}:${dims.height}:flags=lanczos`);
+  vfParts.push('format=rgba');
+
+  const args = [
+    '-y',
+    '-hide_banner',
+    '-loglevel', 'error',
+    '-progress', 'pipe:1',
+    '-nostats'
+  ];
+
+  if (inputMode === 'video') {
+    args.push('-i', options.inputVideoPath);
+  } else {
+    args.push(
+      '-framerate', String(inputFps),
+      '-start_number', String(startNumber),
+      '-i', options.inputPattern
+    );
+  }
+
+  args.push(
+    '-vf', vfParts.join(','),
+    '-an',
+    '-c:v', 'libwebp_anim',
+    '-lossless', lossless ? '1' : '0',
+    '-quality', String(quality),
+    '-compression_level', String(compressionLevel),
+    '-preset', preset,
+    '-loop', String(loop),
+    '-f', 'webp',
+    options.outputPath
+  );
+
+  return {
+    args,
+    width: dims.width,
+    height: dims.height,
+    effectiveMultiplier: dims.effectiveMultiplier,
+    inputFps,
+    outputFps,
+    lossless,
+    quality,
+    compressionLevel,
+    preset,
+    loop
+  };
+}
+
+/**
+ * Build FFmpeg CLI arguments for extracting scaled Straight-Alpha 32-bit RGBA PNG sequence.
+ * Used both for direct PNG Sequence export and for img2webp fallback frame extraction.
+ */
+function buildPngExtractArgs(options) {
+  const dims = computeScaledDimensions(options);
+  const inputMode = options.inputMode === 'video' ? 'video' : 'sequence';
+  const inputFps = Math.max(1, Number(options.inputFps) || 30);
+  const outputFps = Math.max(1, Number(options.outputFps) || inputFps);
+  const startNumber = Math.max(0, Number(options.startNumber) || 0);
+  const startNumberOut = Math.max(0, Math.round(Number(options.startNumberOut) || 0));
+
+  const vfParts = ['format=rgba'];
+  if (Math.abs(outputFps - inputFps) > 0.001) {
+    vfParts.push(`fps=${outputFps}`);
+  }
+  vfParts.push(`scale=${dims.width}:${dims.height}:flags=lanczos`);
+  vfParts.push('format=rgba');
+
+  const args = [
+    '-y',
+    '-hide_banner',
+    '-loglevel', 'error',
+    '-progress', 'pipe:1',
+    '-nostats'
+  ];
+
+  if (inputMode === 'video') {
+    args.push('-i', options.inputVideoPath);
+  } else {
+    args.push(
+      '-framerate', String(inputFps),
+      '-start_number', String(startNumber),
+      '-i', options.inputPattern
+    );
+  }
+
+  args.push(
+    '-vf', vfParts.join(','),
+    '-an',
+    '-start_number', String(startNumberOut),
+    '-c:v', 'png',
+    '-pix_fmt', 'rgba',
+    options.outputPattern
+  );
+
+  return {
+    args,
+    width: dims.width,
+    height: dims.height,
+    effectiveMultiplier: dims.effectiveMultiplier,
+    inputFps,
+    outputFps,
+    startNumberOut
+  };
+}
+
+/**
+ * Build img2webp CLI arguments for encoding a list of PNG frame filenames into animated WebP.
+ * Pass relative filenames with cwd set to the frames directory to keep CLI length compact.
+ */
+function buildImg2WebpArgs(options) {
+  const frameFiles = Array.isArray(options.frameFiles) ? options.frameFiles : [];
+  const outputFps = Math.max(1, Number(options.outputFps) || 15);
+  const frameDelayMs = Math.max(10, Math.round(1000 / outputFps));
+  const lossless = Boolean(options.lossless);
+  const quality = Math.max(0, Math.min(100, Math.round(Number(options.quality != null ? options.quality : 75))));
+  const compressionLevel = Math.max(0, Math.min(6, Math.round(Number(options.compressionLevel != null ? options.compressionLevel : 4))));
+  const loop = resolveLoopCount(options.loopMode, options.loopCount);
+
+  const args = [
+    '-loop', String(loop),
+    '-d', String(frameDelayMs),
+    lossless ? '-lossless' : '-lossy',
+    '-q', String(quality),
+    '-m', String(compressionLevel)
+  ];
+
+  for (const f of frameFiles) {
+    args.push(f);
+  }
+  args.push('-o', options.outputPath);
+
+  return {
+    args,
+    frameDelayMs,
+    lossless,
+    quality,
+    compressionLevel,
+    loop
+  };
+}
+
+/**
+ * Build FFmpeg CLI arguments for scaling / converting a single captured PNG frame
+ * into scaled PNG or static WebP (when FFmpeg has libwebp).
+ */
+function buildSingleFrameFfmpegArgs(options) {
+  const dims = computeScaledDimensions(options);
+  const format = options.format === 'webp' ? 'webp' : 'png';
+  const quality = Math.max(1, Math.min(100, Math.round(Number(options.quality != null ? options.quality : 85))));
+
+  const args = [
+    '-y',
+    '-hide_banner',
+    '-loglevel', 'error',
+    '-i', options.inputPath,
+    '-vf', `format=rgba,scale=${dims.width}:${dims.height}:flags=lanczos,format=rgba`,
+    '-frames:v', '1'
+  ];
+
+  if (format === 'webp') {
+    args.push('-c:v', 'libwebp', '-lossless', '0', '-quality', String(quality), '-f', 'webp', options.outputPath);
+  } else {
+    args.push('-c:v', 'png', '-pix_fmt', 'rgba', options.outputPath);
+  }
+
+  return {
+    args,
+    width: dims.width,
+    height: dims.height,
+    format,
+    quality
+  };
+}
+
 module.exports = {
   VALID_LAYOUTS,
+  VALID_WEBP_PRESETS,
   makeEven,
   alignUp,
   computePackingGeometry,
-  buildFfmpegArgs
+  computeScaledDimensions,
+  computeEffectiveFps,
+  resolveLoopCount,
+  buildFfmpegArgs,
+  buildWebpFfmpegArgs,
+  buildPngExtractArgs,
+  buildImg2WebpArgs,
+  buildSingleFrameFfmpegArgs
 };

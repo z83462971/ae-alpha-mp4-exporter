@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Alpha MP4 导出器 (H5/KRN)</title>
+  <title>Alpha 动效导出器 (MP4 / WebP / PNG)</title>
   <link rel="stylesheet" href="./styles/main.css" />
 </head>
 <body>
@@ -12,7 +12,7 @@
     <header class="app-header">
       <div class="brand">
         <span class="brand-dot"></span>
-        <span class="brand-title">Alpha MP4 导出器</span>
+        <span class="brand-title">Alpha 动效导出器</span>
       </div>
       <div class="header-actions">
         <button id="btnFfmpegStatus" class="status-pill status-loading" title="点击打开环境体检与一键安装依赖">
@@ -49,7 +49,7 @@
 
     <!-- Scrollable Main Body -->
     <main class="app-body">
-      <!-- Target Comp Card -->
+      <!-- Target Comp Card + Quick Single-Frame Capture Bar -->
       <section class="card comp-card">
         <div class="card-row space-between">
           <span class="section-label">目标合成</span>
@@ -62,104 +62,376 @@
           <div class="comp-name" id="compNameText">正在读取 AE 合成...</div>
           <div class="comp-meta" id="compMetaText">--</div>
         </div>
+
+        <!-- Always-available Quick Single-Frame Export Bar -->
+        <div class="quick-frame-bar">
+          <button type="button" id="btnQuickSingleFrame" class="quick-frame-btn" title="立即按全分辨率导出透明单帧，不打断当前多格式配置">
+            <span class="qf-icon">⌖</span>
+            <span id="quickFrameBtnLabel">快捷导出当前帧</span>
+          </button>
+          <button type="button" id="btnToggleQuickFrameOpts" class="secondary-btn compact-btn" aria-expanded="false">
+            选帧/格式 ▾
+          </button>
+        </div>
+
+        <div id="quickFrameOptions" class="quick-frame-options hidden">
+          <div class="field-row">
+            <label class="sub-label">目标帧位</label>
+            <div class="field-control inline-group">
+              <select id="selectSfMode" class="input-select compact-input">
+                <option value="current">当前指针帧 (CTI)</option>
+                <option value="first">首帧</option>
+                <option value="last">尾帧</option>
+                <option value="custom">指定帧号</option>
+              </select>
+              <input id="inputSfCustomFrame" type="number" min="0" step="1" class="input-number compact-input hidden" placeholder="帧号" />
+            </div>
+          </div>
+          <div class="field-row">
+            <label class="sub-label">格式与缩放</label>
+            <div class="field-control inline-group">
+              <select id="selectSfFormat" class="input-select compact-input">
+                <option value="png">透明 PNG</option>
+                <option value="webp">静态 WebP</option>
+              </select>
+              <select id="selectSfScale" class="input-select compact-input sf-scale-select">
+                <option value="1">1x</option>
+                <option value="0.75">0.75x</option>
+                <option value="0.5">0.5x</option>
+              </select>
+            </div>
+          </div>
+        </div>
       </section>
 
-      <!-- Scene Selector -->
+      <!-- Multi-Select Target Format Selector -->
       <section class="card">
         <div class="card-row space-between">
-          <span class="section-label">目标场景</span>
+          <span class="section-label">导出目标（可多选）</span>
           <span class="geometry-badge" id="geometryPreviewBadge">--</span>
         </div>
-        <div class="segmented-control" id="sceneModeGroup">
-          <button type="button" class="seg-btn active" data-scene="h5">H5 场景</button>
-          <button type="button" class="seg-btn" data-scene="krn">KRN 场景</button>
-          <button type="button" class="seg-btn" data-scene="both">H5 + KRN 双端</button>
+        <div class="target-grid" id="sceneModeGroup">
+          <button type="button" class="target-toggle active" data-scene="h5">
+            <span class="target-check">✓</span>
+            <span>H5 MP4</span>
+          </button>
+          <button type="button" class="target-toggle" data-scene="krn">
+            <span class="target-check">✓</span>
+            <span>KRN MP4</span>
+          </button>
+          <button type="button" class="target-toggle" data-scene="webp">
+            <span class="target-check">✓</span>
+            <span>WebP 动图</span>
+          </button>
+          <button type="button" class="target-toggle" data-scene="pngseq">
+            <span class="target-check">✓</span>
+            <span>PNG 序列</span>
+          </button>
         </div>
         <div id="dualEditTabs" class="dual-tabs hidden">
-          <span class="dual-tabs-label">正在编辑参数：</span>
-          <button type="button" class="dual-tab active" data-edit-scene="h5">H5 参数</button>
-          <button type="button" class="dual-tab" data-edit-scene="krn">KRN 参数</button>
+          <span class="dual-tabs-label">编辑参数：</span>
+          <div id="editTabsContainer" class="edit-tabs-list"></div>
         </div>
         <p class="scene-desc" id="sceneDescText"></p>
       </section>
 
       <!-- Core High-Frequency Parameters -->
       <section class="card form-card">
-        <!-- Frame Rate -->
-        <div class="field-row">
-          <label class="field-label" for="selectFps">帧率 (FPS)</label>
-          <div class="field-control inline-group">
-            <select id="selectFps" class="input-select">
-              <option value="comp">跟随合成</option>
-              <option value="15">15 fps</option>
-              <option value="24">24 fps</option>
-              <option value="25">25 fps</option>
-              <option value="30">30 fps</option>
-              <option value="60">60 fps</option>
-              <option value="custom">自定义</option>
-            </select>
-            <input id="inputCustomFps" type="number" min="1" max="120" step="1" class="input-number hidden" placeholder="30" />
-          </div>
-        </div>
-
-        <!-- Codec -->
-        <div class="field-row">
-          <label class="field-label">编码类型</label>
-          <div class="field-control">
-            <div class="segmented-control compact" id="codecGroup">
-              <button type="button" class="seg-btn active" data-codec="h264">H.264 (AVC)</button>
-              <button type="button" class="seg-btn" data-codec="h265">H.265 (HEVC)</button>
+        <!-- ====== A. MP4 (H5 / KRN) Parameters ====== -->
+        <div id="mp4FieldsGroup" class="format-fields-group">
+          <!-- Frame Rate -->
+          <div class="field-row">
+            <label class="field-label" for="selectFps">帧率 (FPS)</label>
+            <div class="field-control inline-group">
+              <select id="selectFps" class="input-select">
+                <option value="comp">跟随合成</option>
+                <option value="15">15 fps</option>
+                <option value="24">24 fps</option>
+                <option value="25">25 fps</option>
+                <option value="30">30 fps</option>
+                <option value="60">60 fps</option>
+                <option value="custom">自定义</option>
+              </select>
+              <input id="inputCustomFps" type="number" min="1" max="120" step="1" class="input-number hidden" placeholder="30" />
             </div>
           </div>
-        </div>
-        <div id="h5HevcWarning" class="inline-warning hidden">
-          提示：多数浏览器和 WebView 不支持 H.265 解码，H5 场景强烈建议使用 H.264。
+
+          <!-- Codec -->
+          <div class="field-row">
+            <label class="field-label">编码类型</label>
+            <div class="field-control">
+              <div class="segmented-control compact" id="codecGroup">
+                <button type="button" class="seg-btn active" data-codec="h264">H.264 (AVC)</button>
+                <button type="button" class="seg-btn" data-codec="h265">H.265 (HEVC)</button>
+              </div>
+            </div>
+          </div>
+          <div id="h5HevcWarning" class="inline-warning hidden">
+            提示：多数浏览器和 WebView 不支持 H.265 解码，H5 场景强烈建议使用 H.264。
+          </div>
+
+          <!-- Quality / Compression -->
+          <div class="field-block">
+            <div class="card-row space-between">
+              <label class="field-label">压缩率 / 画质</label>
+              <span class="value-chip" id="qualityValueChip">CRF 23</span>
+            </div>
+            <div class="segmented-control compact" id="qualityTierGroup">
+              <button type="button" class="seg-btn" data-tier="high">高画质</button>
+              <button type="button" class="seg-btn active" data-tier="balanced">均衡推荐</button>
+              <button type="button" class="seg-btn" data-tier="compact">高压缩</button>
+            </div>
+            <div id="crfSliderWrap" class="slider-wrap">
+              <span class="slider-hint">画质高</span>
+              <input id="rangeCrf" type="range" min="12" max="38" step="1" value="23" />
+              <span class="slider-hint">体积小</span>
+            </div>
+            <div id="bitrateQuickWrap" class="field-row compact-top hidden">
+              <span class="sub-label">目标码率 (Kbps)</span>
+              <input id="inputBitrateQuick" type="number" min="100" max="50000" step="100" class="input-number wide" value="2000" />
+            </div>
+          </div>
+
+          <!-- Resolution Scale -->
+          <div class="field-row">
+            <label class="field-label" for="selectScale">分辨率缩放</label>
+            <div class="field-control">
+              <select id="selectScale" class="input-select">
+                <option value="100">100%（原尺寸）</option>
+                <option value="75">75%</option>
+                <option value="50">50%</option>
+                <option value="custom">自定义宽高</option>
+              </select>
+            </div>
+          </div>
+          <div id="customSizeRow" class="field-row compact-top hidden">
+            <label class="field-label sub-label">目标显示尺寸</label>
+            <div class="field-control inline-group">
+              <input id="inputCustomW" type="number" min="2" max="7680" step="2" class="input-number" placeholder="宽(自动)" />
+              <span class="sep-x">×</span>
+              <input id="inputCustomH" type="number" min="2" max="7680" step="2" class="input-number" placeholder="高(自动)" />
+            </div>
+          </div>
+
+          <div class="field-row">
+            <label class="checkbox-row" for="chkIncludeAudio">
+              <input id="chkIncludeAudio" type="checkbox" />
+              <span>保留音频轨</span>
+              <span class="hint-inline">（默认静音，适配 H5 自动播放）</span>
+            </label>
+          </div>
         </div>
 
-        <!-- Quality / Compression -->
-        <div class="field-block">
-          <div class="card-row space-between">
-            <label class="field-label">压缩率 / 画质</label>
-            <span class="value-chip" id="qualityValueChip">CRF 23</span>
+        <!-- ====== B. WebP Animated Parameters (Independent) ====== -->
+        <div id="webpFieldsGroup" class="format-fields-group hidden">
+          <!-- WebP FPS -->
+          <div class="field-row">
+            <label class="field-label" for="selectWebpFps">帧率 (FPS)</label>
+            <div class="field-control inline-group">
+              <select id="selectWebpFps" class="input-select">
+                <option value="comp">跟随合成</option>
+                <option value="8">8 fps</option>
+                <option value="10">10 fps</option>
+                <option value="12">12 fps</option>
+                <option value="15">15 fps</option>
+                <option value="20">20 fps</option>
+                <option value="24">24 fps</option>
+                <option value="30">30 fps</option>
+                <option value="custom">自定义</option>
+              </select>
+              <input id="inputWebpCustomFps" type="number" min="1" max="120" step="1" class="input-number hidden" placeholder="15" />
+            </div>
           </div>
-          <div class="segmented-control compact" id="qualityTierGroup">
-            <button type="button" class="seg-btn" data-tier="high">高画质</button>
-            <button type="button" class="seg-btn active" data-tier="balanced">均衡推荐</button>
-            <button type="button" class="seg-btn" data-tier="compact">高压缩</button>
+
+          <!-- WebP Max Total Frames Cap -->
+          <div class="field-row">
+            <label class="checkbox-row" for="chkWebpMaxFrames">
+              <input id="chkWebpMaxFrames" type="checkbox" />
+              <span>最大总帧数限制</span>
+            </label>
+            <div id="webpMaxFramesWrap" class="inline-group compact-right hidden">
+              <input id="inputWebpMaxFrames" type="number" min="1" max="1000" step="1" class="input-number" value="60" />
+              <span class="sub-label">帧</span>
+            </div>
           </div>
-          <div id="crfSliderWrap" class="slider-wrap">
-            <span class="slider-hint">画质高</span>
-            <input id="rangeCrf" type="range" min="12" max="38" step="1" value="23" />
-            <span class="slider-hint">体积小</span>
+
+          <!-- WebP Scale Multiplier -->
+          <div class="field-block">
+            <div class="card-row space-between">
+              <label class="field-label">缩放倍数</label>
+              <span class="value-chip" id="webpScaleChip">1x</span>
+            </div>
+            <div class="segmented-control compact" id="webpScaleGroup">
+              <button type="button" class="seg-btn active" data-mult="1">1x</button>
+              <button type="button" class="seg-btn" data-mult="0.75">0.75x</button>
+              <button type="button" class="seg-btn" data-mult="0.5">0.5x</button>
+              <button type="button" class="seg-btn" data-mult="0.25">0.25x</button>
+              <button type="button" class="seg-btn" data-mult="custom-mult">倍数</button>
+              <button type="button" class="seg-btn" data-mult="custom-wh">宽高</button>
+            </div>
+            <div id="webpCustomMultRow" class="field-row compact-top hidden">
+              <span class="sub-label">自定义缩放倍数 (0.1x–2.0x)</span>
+              <input id="inputWebpCustomMult" type="number" min="0.1" max="2" step="0.05" class="input-number wide" value="1" />
+            </div>
+            <div id="webpCustomWhRow" class="field-row compact-top hidden">
+              <span class="sub-label">自定义宽高 (px)</span>
+              <div class="field-control inline-group">
+                <input id="inputWebpCustomW" type="number" min="1" max="7680" step="1" class="input-number" placeholder="宽(自动)" />
+                <span class="sep-x">×</span>
+                <input id="inputWebpCustomH" type="number" min="1" max="7680" step="1" class="input-number" placeholder="高(自动)" />
+              </div>
+            </div>
           </div>
-          <div id="bitrateQuickWrap" class="field-row compact-top hidden">
-            <span class="sub-label">目标码率 (Kbps)</span>
-            <input id="inputBitrateQuick" type="number" min="100" max="50000" step="100" class="input-number wide" value="2000" />
+
+          <!-- WebP Quality & Lossless -->
+          <div class="field-block">
+            <div class="card-row space-between">
+              <label class="field-label">画质调节</label>
+              <span class="value-chip" id="webpQualityChip">Q 75</span>
+            </div>
+            <div class="segmented-control compact" id="webpQualityTierGroup">
+              <button type="button" class="seg-btn" data-tier="high">高画质 90</button>
+              <button type="button" class="seg-btn active" data-tier="balanced">均衡 75</button>
+              <button type="button" class="seg-btn" data-tier="compact">高压缩 55</button>
+            </div>
+            <div id="webpQualitySliderWrap" class="slider-wrap">
+              <span class="slider-hint">体积小</span>
+              <input id="rangeWebpQuality" type="range" min="1" max="100" step="1" value="75" />
+              <span class="slider-hint">画质高</span>
+            </div>
+            <div class="field-row compact-top">
+              <label class="checkbox-row" for="chkWebpLossless">
+                <input id="chkWebpLossless" type="checkbox" />
+                <span>无损 WebP</span>
+                <span class="hint-inline">（无压缩伪影，体积较大）</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- WebP Loop Count -->
+          <div class="field-row">
+            <label class="field-label">循环次数</label>
+            <div class="field-control inline-group">
+              <div class="segmented-control compact full-width" id="webpLoopGroup">
+                <button type="button" class="seg-btn active" data-loop="infinite">无限</button>
+                <button type="button" class="seg-btn" data-loop="once">1 次</button>
+                <button type="button" class="seg-btn" data-loop="custom">自定义</button>
+              </div>
+              <input id="inputWebpLoopCount" type="number" min="0" max="999" step="1" class="input-number hidden" value="2" />
+            </div>
+          </div>
+
+          <!-- WebP Target File Size Control -->
+          <div class="field-block size-control-box">
+            <div class="card-row space-between">
+              <label class="checkbox-row" for="chkWebpTargetSize">
+                <input id="chkWebpTargetSize" type="checkbox" />
+                <span>目标体积上限控制</span>
+              </label>
+              <span class="value-chip hidden" id="webpTargetSizeChip">≤ 500 KB</span>
+            </div>
+            <div id="webpTargetSizeBody" class="size-control-body hidden">
+              <div class="preset-chips" id="webpSizePresetGroup">
+                <button type="button" class="preset-chip" data-kb="200">200 KB</button>
+                <button type="button" class="preset-chip active" data-kb="500">500 KB</button>
+                <button type="button" class="preset-chip" data-kb="1024">1 MB</button>
+                <button type="button" class="preset-chip" data-kb="2048">2 MB</button>
+              </div>
+              <div class="field-row">
+                <label class="sub-label" for="inputWebpTargetKB">上限 (KB)</label>
+                <div class="field-control inline-group">
+                  <input id="inputWebpTargetKB" type="number" min="10" max="51200" step="50" class="input-number wide" value="500" />
+                  <span class="sub-label">最低 Q</span>
+                  <input id="inputWebpMinQ" type="number" min="5" max="95" step="5" class="input-number" value="30" />
+                </div>
+              </div>
+              <label class="checkbox-row" for="chkWebpAutoDegrade">
+                <input id="chkWebpAutoDegrade" type="checkbox" checked />
+                <span>降质仍超标时自动兜底</span>
+                <span class="hint-inline">（先降缩放，再降帧率）</span>
+              </label>
+              <div id="webpLosslessSizeWarn" class="inline-warning hidden">
+                提示：开启体积控制时将自动使用有损模式进行质量试探。
+              </div>
+            </div>
+          </div>
+
+          <div id="webpNoCodecWarning" class="inline-warning hidden">
+            当前 FFmpeg 未编译 libwebp 且未检测到 img2webp，请点击右上角「环境体检」一键安装完整静态版。
           </div>
         </div>
 
-        <!-- Resolution Scale -->
-        <div class="field-row">
-          <label class="field-label" for="selectScale">分辨率缩放</label>
-          <div class="field-control">
-            <select id="selectScale" class="input-select">
-              <option value="100">100%（原尺寸）</option>
-              <option value="75">75%</option>
-              <option value="50">50%</option>
-              <option value="custom">自定义宽高</option>
-            </select>
+        <!-- ====== C. PNG Sequence Parameters (Independent, Lossless 32-bit RGBA) ====== -->
+        <div id="pngseqFieldsGroup" class="format-fields-group hidden">
+          <!-- PNG Sequence FPS -->
+          <div class="field-row">
+            <label class="field-label" for="selectPngFps">帧率 (FPS)</label>
+            <div class="field-control inline-group">
+              <select id="selectPngFps" class="input-select">
+                <option value="comp">跟随合成</option>
+                <option value="8">8 fps</option>
+                <option value="10">10 fps</option>
+                <option value="12">12 fps</option>
+                <option value="15">15 fps</option>
+                <option value="20">20 fps</option>
+                <option value="24">24 fps</option>
+                <option value="30">30 fps</option>
+                <option value="60">60 fps</option>
+                <option value="custom">自定义</option>
+              </select>
+              <input id="inputPngCustomFps" type="number" min="1" max="120" step="1" class="input-number hidden" placeholder="30" />
+            </div>
           </div>
-        </div>
-        <div id="customSizeRow" class="field-row compact-top hidden">
-          <label class="field-label sub-label">目标显示尺寸</label>
-          <div class="field-control inline-group">
-            <input id="inputCustomW" type="number" min="2" max="7680" step="2" class="input-number" placeholder="宽(自动)" />
-            <span class="sep-x">×</span>
-            <input id="inputCustomH" type="number" min="2" max="7680" step="2" class="input-number" placeholder="高(自动)" />
+
+          <!-- PNG Max Total Frames Cap -->
+          <div class="field-row">
+            <label class="checkbox-row" for="chkPngMaxFrames">
+              <input id="chkPngMaxFrames" type="checkbox" />
+              <span>最大总帧数限制</span>
+            </label>
+            <div id="pngMaxFramesWrap" class="inline-group compact-right hidden">
+              <input id="inputPngMaxFrames" type="number" min="1" max="1000" step="1" class="input-number" value="60" />
+              <span class="sub-label">帧</span>
+            </div>
+          </div>
+
+          <!-- PNG Scale Multiplier -->
+          <div class="field-block">
+            <div class="card-row space-between">
+              <label class="field-label">缩放倍数</label>
+              <span class="value-chip" id="pngScaleChip">1x</span>
+            </div>
+            <div class="segmented-control compact" id="pngScaleGroup">
+              <button type="button" class="seg-btn active" data-mult="1">1x</button>
+              <button type="button" class="seg-btn" data-mult="0.75">0.75x</button>
+              <button type="button" class="seg-btn" data-mult="0.5">0.5x</button>
+              <button type="button" class="seg-btn" data-mult="0.25">0.25x</button>
+              <button type="button" class="seg-btn" data-mult="custom-mult">倍数</button>
+              <button type="button" class="seg-btn" data-mult="custom-wh">宽高</button>
+            </div>
+            <div id="pngCustomMultRow" class="field-row compact-top hidden">
+              <span class="sub-label">自定义缩放倍数 (0.1x–2.0x)</span>
+              <input id="inputPngCustomMult" type="number" min="0.1" max="2" step="0.05" class="input-number wide" value="1" />
+            </div>
+            <div id="pngCustomWhRow" class="field-row compact-top hidden">
+              <span class="sub-label">自定义宽高 (px)</span>
+              <div class="field-control inline-group">
+                <input id="inputPngCustomW" type="number" min="1" max="7680" step="1" class="input-number" placeholder="宽(自动)" />
+                <span class="sep-x">×</span>
+                <input id="inputPngCustomH" type="number" min="1" max="7680" step="1" class="input-number" placeholder="高(自动)" />
+              </div>
+            </div>
+          </div>
+
+          <div class="hint-block">
+            标准无损 32-bit Straight-Alpha PNG 序列，自动输出至独立子目录避免散落文件。
           </div>
         </div>
 
-        <!-- Time Span & Audio -->
+        <div class="divider"></div>
+
+        <!-- ====== Shared Global Controls ====== -->
+        <!-- Time Span -->
         <div class="field-row">
           <label class="field-label">导出范围</label>
           <div class="field-control">
@@ -170,12 +442,14 @@
           </div>
         </div>
 
-        <div class="field-row">
-          <label class="checkbox-row" for="chkIncludeAudio">
-            <input id="chkIncludeAudio" type="checkbox" />
-            <span>保留音频轨</span>
-            <span class="hint-inline">（默认静音，适配 H5 自动播放）</span>
-          </label>
+        <!-- Unified Global Output Filename Prefix -->
+        <div class="field-block">
+          <div class="card-row space-between">
+            <label class="field-label" for="inputOutputPrefix">输出文件名前缀</label>
+            <button type="button" id="btnClearOutputPrefix" class="link-btn">留空取合成名</button>
+          </div>
+          <input id="inputOutputPrefix" type="text" class="input-text" placeholder="留空默认使用合成名（全局适用于 MP4 / WebP / PNG 序列 / 单帧）" />
+          <div id="prefixPreviewHint" class="hint-block"></div>
         </div>
 
         <!-- Output Directory -->
@@ -194,77 +468,109 @@
       <!-- Collapsible Advanced Settings -->
       <section class="card accordion-card">
         <button type="button" id="btnToggleAdvanced" class="accordion-header" aria-expanded="false">
-          <span class="section-label">高级设置（Alpha 布局 / VAP / 码率 / FFmpeg）</span>
+          <span class="section-label" id="advancedHeaderLabel">高级设置（Alpha 布局 / VAP / WebP 压缩 / FFmpeg）</span>
           <span class="accordion-chevron" id="advancedChevron">▸</span>
         </button>
         <div id="advancedBody" class="accordion-body hidden">
-          <div class="field-row">
-            <label class="field-label" for="selectLayout">Alpha 拼接布局</label>
-            <div class="field-control">
-              <select id="selectLayout" class="input-select">
-                <option value="left-rgb-right-alpha">左右拼接（左 RGB / 右 Alpha）</option>
-                <option value="left-alpha-right-rgb">左右拼接（左 Alpha / 右 RGB）</option>
-                <option value="top-rgb-bottom-alpha">上下拼接（上 RGB / 下 Alpha）</option>
-                <option value="top-alpha-bottom-rgb">上下拼接（上 Alpha / 下 RGB）</option>
-              </select>
+          <!-- MP4-specific Advanced Fields -->
+          <div id="mp4AdvancedFields" class="format-fields-group">
+            <div class="field-row">
+              <label class="field-label" for="selectLayout">Alpha 拼接布局</label>
+              <div class="field-control">
+                <select id="selectLayout" class="input-select">
+                  <option value="left-rgb-right-alpha">左右拼接（左 RGB / 右 Alpha）</option>
+                  <option value="left-alpha-right-rgb">左右拼接（左 Alpha / 右 RGB）</option>
+                  <option value="top-rgb-bottom-alpha">上下拼接（上 RGB / 下 Alpha）</option>
+                  <option value="top-alpha-bottom-rgb">上下拼接（上 Alpha / 下 RGB）</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field-row">
+              <label class="checkbox-row" for="chkAlphaHalfScale">
+                <input id="chkAlphaHalfScale" type="checkbox" />
+                <span>Alpha 通道 1/2 缩放</span>
+                <span class="hint-inline">（KRN/VAP 省体积常用）</span>
+              </label>
+            </div>
+
+            <div class="field-row">
+              <label class="checkbox-row" for="chkEnableVapc">
+                <input id="chkEnableVapc" type="checkbox" />
+                <span>写入 VAP <code>vapc</code> 元数据 Box</span>
+              </label>
+            </div>
+
+            <div class="field-row">
+              <label class="field-label" for="selectRateControl">码率控制模式</label>
+              <div class="field-control">
+                <select id="selectRateControl" class="input-select">
+                  <option value="crf">CRF 恒定质量（推荐）</option>
+                  <option value="bitrate">指定目标码率 (Kbps)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field-row">
+              <label class="field-label" for="selectPixelAlign">像素对齐</label>
+              <div class="field-control">
+                <select id="selectPixelAlign" class="input-select">
+                  <option value="2">2px（偶数对齐）</option>
+                  <option value="4">4px 对齐</option>
+                  <option value="16">16px 对齐（端上硬解推荐）</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field-row">
+              <label class="field-label" for="selectEncodePreset">编码速度预设</label>
+              <div class="field-control">
+                <select id="selectEncodePreset" class="input-select">
+                  <option value="fast">fast（速度优先）</option>
+                  <option value="medium">medium（均衡推荐）</option>
+                  <option value="slow">slow（压缩率最优）</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field-row" id="h264ProfileRow">
+              <label class="field-label" for="selectH264Profile">H.264 Profile</label>
+              <div class="field-control">
+                <select id="selectH264Profile" class="input-select">
+                  <option value="baseline">baseline（极致兼容）</option>
+                  <option value="main">main（H5 推荐）</option>
+                  <option value="high">high（画质与压缩最优）</option>
+                </select>
+              </div>
             </div>
           </div>
 
-          <div class="field-row">
-            <label class="checkbox-row" for="chkAlphaHalfScale">
-              <input id="chkAlphaHalfScale" type="checkbox" />
-              <span>Alpha 通道 1/2 缩放</span>
-              <span class="hint-inline">（KRN/VAP 省体积常用）</span>
-            </label>
-          </div>
-
-          <div class="field-row">
-            <label class="checkbox-row" for="chkEnableVapc">
-              <input id="chkEnableVapc" type="checkbox" />
-              <span>写入 VAP <code>vapc</code> 元数据 Box</span>
-            </label>
-          </div>
-
-          <div class="field-row">
-            <label class="field-label" for="selectRateControl">码率控制模式</label>
-            <div class="field-control">
-              <select id="selectRateControl" class="input-select">
-                <option value="crf">CRF 恒定质量（推荐）</option>
-                <option value="bitrate">指定目标码率 (Kbps)</option>
-              </select>
+          <!-- WebP-specific Advanced Fields -->
+          <div id="webpAdvancedFields" class="format-fields-group hidden">
+            <div class="field-row">
+              <label class="field-label" for="selectWebpCompression">压缩算法等级 (0–6)</label>
+              <div class="field-control">
+                <select id="selectWebpCompression" class="input-select">
+                  <option value="0">0（极速编码）</option>
+                  <option value="2">2（快速）</option>
+                  <option value="4">4（均衡推荐）</option>
+                  <option value="5">5（高压缩）</option>
+                  <option value="6">6（极致压缩·最慢）</option>
+                </select>
+              </div>
             </div>
-          </div>
 
-          <div class="field-row">
-            <label class="field-label" for="selectPixelAlign">像素对齐</label>
-            <div class="field-control">
-              <select id="selectPixelAlign" class="input-select">
-                <option value="2">2px（偶数对齐）</option>
-                <option value="4">4px 对齐</option>
-                <option value="16">16px 对齐（端上硬解推荐）</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="field-row">
-            <label class="field-label" for="selectEncodePreset">编码速度预设</label>
-            <div class="field-control">
-              <select id="selectEncodePreset" class="input-select">
-                <option value="fast">fast（速度优先）</option>
-                <option value="medium">medium（均衡推荐）</option>
-                <option value="slow">slow（压缩率最优）</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="field-row" id="h264ProfileRow">
-            <label class="field-label" for="selectH264Profile">H.264 Profile</label>
-            <div class="field-control">
-              <select id="selectH264Profile" class="input-select">
-                <option value="baseline">baseline（极致兼容）</option>
-                <option value="main">main（H5 推荐）</option>
-                <option value="high">high（画质与压缩最优）</option>
-              </select>
+            <div class="field-row">
+              <label class="field-label" for="selectWebpPreset">内容编码预设</label>
+              <div class="field-control">
+                <select id="selectWebpPreset" class="input-select">
+                  <option value="default">default（通用动效推荐）</option>
+                  <option value="picture">picture（写实图像/光效）</option>
+                  <option value="drawing">drawing（矢量插画/高对比）</option>
+                  <option value="icon">icon（小尺寸图标/贴纸）</option>
+                  <option value="text">text（清晰文字动效）</option>
+                </select>
+              </div>
             </div>
           </div>
 
@@ -297,7 +603,7 @@
           <div class="field-block">
             <div class="card-row space-between">
               <label class="field-label">版本与自动更新</label>
-              <span id="pluginVersionPill" class="value-chip">v1.1.0</span>
+              <span id="pluginVersionPill" class="value-chip">v1.2.0</span>
             </div>
             <div class="card-row space-between">
               <span id="installModeHint" class="hint-inline">检测安装模式...</span>
@@ -309,7 +615,7 @@
           </div>
 
           <div class="advanced-footer">
-            <button type="button" id="btnResetScenePreset" class="secondary-btn full-width">恢复当前场景默认预设</button>
+            <button type="button" id="btnResetScenePreset" class="secondary-btn full-width">恢复当前格式默认预设</button>
           </div>
         </div>
       </section>
@@ -346,7 +652,7 @@
     </footer>
   </div>
 
-  <!-- Built-in WebGL Transparent Preview Modal -->
+  <!-- Built-in Transparent Preview Modal (MP4 WebGL / WebP / PNG Sequence / Single Frame) -->
   <div id="previewModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-panel">
       <div class="modal-header">
@@ -359,7 +665,9 @@
 
       <div id="previewStage" class="preview-stage bg-checker">
         <canvas id="previewCanvas"></canvas>
+        <img id="previewImage" class="preview-image hidden" alt="透明预览" />
         <video id="previewVideo" class="hidden-video" playsinline muted loop></video>
+        <div id="previewFrameCounter" class="preview-frame-counter hidden">1 / 1</div>
         <div id="previewFallback" class="preview-fallback hidden">
           <div class="fallback-icon">HEVC</div>
           <p id="previewFallbackText">当前 CEP 内置引擎不支持直接解码 H.265 (HEVC) 视频，建议调用系统播放器或端上播放器查看。</p>
@@ -388,7 +696,7 @@
       <div class="modal-header">
         <div class="modal-title-wrap">
           <span class="modal-title" id="updateModalTitle">发现新版本</span>
-          <span class="modal-subtitle" id="updateModalSubtitle">v1.0.1 → v1.1.0</span>
+          <span class="modal-subtitle" id="updateModalSubtitle">v1.0.1 → v1.2.0</span>
         </div>
         <button type="button" id="btnCloseUpdateModal" class="icon-btn" title="关闭">✕</button>
       </div>

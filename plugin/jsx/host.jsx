@@ -78,16 +78,30 @@ var AlphaMP4Host = (function () {
       hasAudio = false;
     }
 
+    var fps = comp.frameRate || 30;
+    var totalFrames = Math.max(1, Math.round(comp.duration * fps));
+    var currentFrame = Math.max(0, Math.min(totalFrames - 1, Math.round(comp.time * fps)));
+    var workAreaStartFrame = Math.max(0, Math.round(comp.workAreaStart * fps));
+    var workAreaEndFrame = Math.max(
+      workAreaStartFrame,
+      Math.min(totalFrames - 1, Math.round((comp.workAreaStart + comp.workAreaDuration) * fps) - 1)
+    );
+
     return {
       id: comp.id,
       name: comp.name,
       width: comp.width,
       height: comp.height,
       pixelAspect: comp.pixelAspect,
-      frameRate: comp.frameRate,
+      frameRate: fps,
       duration: comp.duration,
+      currentTime: comp.time,
+      currentFrame: currentFrame,
+      totalFrames: totalFrames,
       workAreaStart: comp.workAreaStart,
       workAreaDuration: comp.workAreaDuration,
+      workAreaStartFrame: workAreaStartFrame,
+      workAreaEndFrame: workAreaEndFrame,
       hasAudio: hasAudio
     };
   }
@@ -526,10 +540,180 @@ var AlphaMP4Host = (function () {
     }
   }
 
+  function captureSingleFrame(optionsJson) {
+    var opts;
+    try {
+      opts = JSONUtil.parse(optionsJson);
+    } catch (parseErr) {
+      return JSONUtil.stringify({ ok: false, error: '参数解析失败: ' + parseErr.toString() });
+    }
+
+    var comp = opts.compId ? findCompById(opts.compId) : null;
+    if (!comp && app.project && app.project.activeItem instanceof CompItem) {
+      comp = app.project.activeItem;
+    }
+    if (!comp) {
+      return JSONUtil.stringify({ ok: false, error: '未找到目标合成，请先在 AE 中打开或选中合成' });
+    }
+
+    var fps = comp.frameRate || 30;
+    var frameDur = 1 / fps;
+    var maxTime = Math.max(0, comp.duration - frameDur);
+    var targetTime = comp.time;
+    var frameMode = opts.frameMode || 'current';
+    var spanMode = opts.timeSpanMode || 'workArea';
+
+    if (frameMode === 'first') {
+      targetTime = spanMode === 'workArea' ? comp.workAreaStart : 0;
+    } else if (frameMode === 'last') {
+      var spanEnd = spanMode === 'workArea'
+        ? (comp.workAreaStart + comp.workAreaDuration)
+        : comp.duration;
+      targetTime = Math.max(0, spanEnd - frameDur);
+    } else if (frameMode === 'custom') {
+      var reqFrame = Math.max(0, Math.round(Number(opts.customFrame) || 0));
+      targetTime = reqFrame * frameDur;
+    }
+
+    if (targetTime < 0) targetTime = 0;
+    if (targetTime > maxTime) targetTime = maxTime;
+
+    var frameIndex = Math.max(0, Math.round(targetTime * fps));
+    var outFile = new File(opts.outputPath);
+    if (outFile.parent && !outFile.parent.exists) {
+      outFile.parent.create();
+    }
+    if (outFile.exists) {
+      try { outFile.remove(); } catch (rmErr) {}
+    }
+
+    var origRes = null;
+    try {
+      origRes = comp.resolutionFactor;
+      comp.resolutionFactor = [1, 1];
+    } catch (resErr) {
+      origRes = null;
+    }
+
+    try {
+      // Strategy 1: Native AE saveFrameToPng (instant, no Render Queue flash, full RGBA transparency)
+      if (typeof comp.saveFrameToPng === 'function') {
+        try {
+          comp.saveFrameToPng(targetTime, outFile);
+          // Poll briefly because saveFrameToPng writes asynchronously in newer AE builds
+          var waited = 0;
+          var lastLen = -1;
+          var stableTicks = 0;
+          while (waited < 6000) {
+            if (outFile.exists && outFile.length > 0) {
+              if (outFile.length === lastLen) {
+                stableTicks++;
+                if (stableTicks >= 2) break;
+              } else {
+                lastLen = outFile.length;
+                stableTicks = 0;
+              }
+            }
+            $.sleep(50);
+            waited += 50;
+          }
+
+          if (outFile.exists && outFile.length > 0) {
+            return JSONUtil.stringify({
+              ok: true,
+              strategy: 'saveFrameToPng',
+              outputPath: outFile.fsName,
+              compId: comp.id,
+              compName: comp.name,
+              width: comp.width,
+              height: comp.height,
+              frameIndex: frameIndex,
+              time: targetTime
+            });
+          }
+        } catch (saveErr) {
+          // Fall through to Strategy 2 (1-frame render queue fallback)
+        }
+      }
+
+      // Strategy 2: Render Queue 1-frame fallback
+      var rq = app.project ? app.project.renderQueue : null;
+      if (!rq) {
+        return JSONUtil.stringify({ ok: false, error: '无法通过 saveFrameToPng 或渲染队列导出单帧' });
+      }
+
+      var tempFolder = outFile.parent;
+      var savedQueueStates = [];
+      var rqItem = null;
+      try {
+        for (var i = 1; i <= rq.numItems; i++) {
+          var existing = rq.item(i);
+          if (existing.status === RQItemStatus.QUEUED) {
+            savedQueueStates.push({ item: existing, render: existing.render });
+            existing.render = false;
+          }
+        }
+
+        rqItem = rq.items.add(comp);
+        rqItem.timeSpanStart = targetTime;
+        rqItem.timeSpanDuration = frameDur;
+
+        var om = rqItem.outputModule(1);
+        var cfg = configureAlphaOutputModule(om, false);
+        if (!cfg.ok) {
+          throw new Error('无法配置带 Alpha 的输出模块用于单帧渲染');
+        }
+
+        var fallbackFile = cfg.mode === 'sequence'
+          ? new File(tempFolder.fsName + '/frame_[#####].' + cfg.ext)
+          : new File(tempFolder.fsName + '/single_frame.' + cfg.ext);
+        om.file = fallbackFile;
+
+        rq.render();
+        if (rqItem.status !== RQItemStatus.DONE) {
+          throw new Error('单帧渲染未完成 (status=' + String(rqItem.status) + ')');
+        }
+
+        return JSONUtil.stringify({
+          ok: true,
+          strategy: 'renderQueue',
+          inputMode: cfg.mode,
+          ext: cfg.ext,
+          tempDir: tempFolder.fsName,
+          renderedFilePath: om.file ? om.file.fsName : fallbackFile.fsName,
+          compId: comp.id,
+          compName: comp.name,
+          width: comp.width,
+          height: comp.height,
+          frameIndex: frameIndex,
+          time: targetTime
+        });
+      } finally {
+        try { if (rqItem) rqItem.remove(); } catch (e1) {}
+        for (var j = 0; j < savedQueueStates.length; j++) {
+          try {
+            if (savedQueueStates[j].item && savedQueueStates[j].item.status === RQItemStatus.QUEUED) {
+              savedQueueStates[j].item.render = savedQueueStates[j].render;
+            }
+          } catch (e2) {}
+        }
+      }
+    } catch (err) {
+      return JSONUtil.stringify({
+        ok: false,
+        error: '单帧导出异常: ' + err.toString()
+      });
+    } finally {
+      if (origRes) {
+        try { comp.resolutionFactor = origRes; } catch (restoreResErr) {}
+      }
+    }
+  }
+
   function selectFolder(defaultPath) {
     try {
       var initial = defaultPath ? new Folder(defaultPath) : Folder.desktop;
-      var chosen = initial.selectDlg('选择透明 MP4 导出目录');
+      var chosen = initial.selectDlg('选择导出目录');
       if (!chosen) {
         return JSONUtil.stringify({ ok: false, cancelled: true });
       }
@@ -612,6 +796,7 @@ var AlphaMP4Host = (function () {
     renderCompToTemp: renderCompToTemp,
     // Keep backwards-compatible alias
     renderCompToPngSequence: renderCompToTemp,
+    captureSingleFrame: captureSingleFrame,
     selectFolder: selectFolder
   };
 })();

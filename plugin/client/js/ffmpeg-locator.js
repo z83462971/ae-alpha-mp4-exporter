@@ -43,14 +43,15 @@ function probeEncoders(binPath, timeoutMs) {
       { timeout: timeoutMs || 4000, windowsHide: true, maxBuffer: 2 * 1024 * 1024 },
       (err, stdout, stderr) => {
         if (err) {
-          resolve({ checked: false, hasLibx264: false, hasLibx265: false });
+          resolve({ checked: false, hasLibx264: false, hasLibx265: false, hasLibwebp: false });
           return;
         }
         const text = String(stdout || stderr || '');
         resolve({
           checked: true,
           hasLibx264: /\blibx264\b/i.test(text),
-          hasLibx265: /\blibx265\b/i.test(text)
+          hasLibx265: /\blibx265\b/i.test(text),
+          hasLibwebp: /\blibwebp(_anim)?\b/i.test(text)
         });
       }
     );
@@ -74,13 +75,15 @@ function probeBinary(binPath, timeoutMs) {
         const version = match ? match[1] : firstLine.trim();
         let hasLibx264 = /--enable-libx264/i.test(output);
         let hasLibx265 = /--enable-libx265/i.test(output);
+        let hasLibwebp = /--enable-libwebp/i.test(output);
 
         // Some static builds omit configure flags in -version; verify directly via -encoders
-        if (!hasLibx264 || !hasLibx265) {
+        if (!hasLibx264 || !hasLibx265 || !hasLibwebp) {
           const enc = await probeEncoders(binPath, timeoutMs);
           if (enc.checked) {
             hasLibx264 = hasLibx264 || enc.hasLibx264;
             hasLibx265 = hasLibx265 || enc.hasLibx265;
+            hasLibwebp = hasLibwebp || enc.hasLibwebp;
           }
         }
 
@@ -90,11 +93,84 @@ function probeBinary(binPath, timeoutMs) {
           version,
           rawLine: firstLine.trim(),
           hasLibx264,
-          hasLibx265
+          hasLibx265,
+          hasLibwebp
         });
       }
     );
   });
+}
+
+function getToolCandidatePaths(toolBaseName, extensionRoot) {
+  const platform = process.platform;
+  const arch = process.arch;
+  const exe = platform === 'win32' ? `${toolBaseName}.exe` : toolBaseName;
+  const candidates = [];
+
+  if (extensionRoot) {
+    const binDir = path.join(extensionRoot, 'bin');
+    candidates.push(path.join(binDir, `${platform}-${arch}`, exe));
+    candidates.push(path.join(binDir, platform, exe));
+    candidates.push(path.join(binDir, exe));
+  }
+
+  candidates.push(path.join(getManagedBinDir(), exe));
+
+  const envPath = process.env.PATH || '';
+  const pathSep = platform === 'win32' ? ';' : ':';
+  for (const dir of envPath.split(pathSep)) {
+    if (dir && dir.trim()) {
+      candidates.push(path.join(dir.trim(), exe));
+    }
+  }
+
+  if (platform === 'darwin') {
+    candidates.push(`/opt/homebrew/bin/${exe}`);
+    candidates.push(`/usr/local/bin/${exe}`);
+    candidates.push(`/opt/local/bin/${exe}`);
+    candidates.push(`/usr/bin/${exe}`);
+  } else if (platform === 'win32') {
+    candidates.push(`C:\\libwebp\\bin\\${exe}`);
+    candidates.push(`C:\\Program Files\\libwebp\\bin\\${exe}`);
+    candidates.push(`C:\\ffmpeg\\bin\\${exe}`);
+  } else {
+    candidates.push(`/usr/bin/${exe}`);
+    candidates.push(`/usr/local/bin/${exe}`);
+  }
+
+  const seen = new Set();
+  return candidates.filter((p) => {
+    const key = platform === 'win32' ? p.toLowerCase() : p;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function locateWebpTools(options) {
+  const opts = options || {};
+  let img2webpPath = '';
+  let cwebpPath = '';
+
+  for (const p of getToolCandidatePaths('img2webp', opts.extensionRoot)) {
+    if (isExecutableFile(p)) {
+      img2webpPath = p;
+      break;
+    }
+  }
+  for (const p of getToolCandidatePaths('cwebp', opts.extensionRoot)) {
+    if (isExecutableFile(p)) {
+      cwebpPath = p;
+      break;
+    }
+  }
+
+  return {
+    hasImg2webp: Boolean(img2webpPath),
+    img2webpPath,
+    hasCwebp: Boolean(cwebpPath),
+    cwebpPath
+  };
 }
 
 function getCandidatePaths(extensionRoot, customPath) {
@@ -156,6 +232,7 @@ function getCandidatePaths(extensionRoot, customPath) {
 async function locateFFmpeg(options) {
   const opts = options || {};
   const candidates = getCandidatePaths(opts.extensionRoot, opts.customPath);
+  const webpTools = locateWebpTools(opts);
 
   for (const candidate of candidates) {
     if (!isExecutableFile(candidate.path)) continue;
@@ -168,7 +245,13 @@ async function locateFFmpeg(options) {
         version: probe.version,
         rawLine: probe.rawLine,
         hasLibx264: probe.hasLibx264,
-        hasLibx265: probe.hasLibx265
+        hasLibx265: probe.hasLibx265,
+        hasLibwebp: probe.hasLibwebp,
+        hasImg2webp: webpTools.hasImg2webp,
+        img2webpPath: webpTools.img2webpPath,
+        hasCwebp: webpTools.hasCwebp,
+        cwebpPath: webpTools.cwebpPath,
+        canExportWebp: Boolean(probe.hasLibwebp || webpTools.hasImg2webp)
       };
     }
   }
@@ -180,6 +263,12 @@ async function locateFFmpeg(options) {
     version: '',
     hasLibx264: false,
     hasLibx265: false,
+    hasLibwebp: false,
+    hasImg2webp: webpTools.hasImg2webp,
+    img2webpPath: webpTools.img2webpPath,
+    hasCwebp: webpTools.hasCwebp,
+    cwebpPath: webpTools.cwebpPath,
+    canExportWebp: false,
     error: '未找到可用的 FFmpeg，可点击「一键安装 FFmpeg」自动部署，或安装本机 FFmpeg / 手动指定路径。'
   };
 }
@@ -188,6 +277,8 @@ module.exports = {
   getManagedBinDir,
   getManagedFfmpegPath,
   locateFFmpeg,
+  locateWebpTools,
+  getToolCandidatePaths,
   probeBinary,
   probeEncoders,
   getCandidatePaths,

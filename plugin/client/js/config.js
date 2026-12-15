@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 
 const STORAGE_KEY = 'ae_alpha_mp4_exporter_settings_v1';
+const VALID_SCENES = ['h5', 'krn', 'webp', 'pngseq'];
 
 function loadScenePresets(clientDir) {
   const presetsPath = path.join(clientDir, 'presets', 'scenes.json');
@@ -11,15 +12,34 @@ function loadScenePresets(clientDir) {
   return JSON.parse(raw);
 }
 
+function normalizeSelectedScenes(rawScenes, legacySceneMode) {
+  if (Array.isArray(rawScenes)) {
+    const filtered = [];
+    for (const id of VALID_SCENES) {
+      if (rawScenes.includes(id)) filtered.push(id);
+    }
+    if (filtered.length > 0) return filtered;
+  }
+  if (legacySceneMode === 'both') return ['h5', 'krn'];
+  if (legacySceneMode === 'krn') return ['krn'];
+  if (legacySceneMode === 'webp') return ['webp'];
+  if (legacySceneMode === 'pngseq') return ['pngseq'];
+  return ['h5'];
+}
+
 function createDefaultState(presets) {
   const h5 = presets.scenes.h5.defaults;
   const krn = presets.scenes.krn.defaults;
+  const webp = presets.scenes.webp.defaults;
+  const pngseq = presets.scenes.pngseq.defaults;
 
   return {
-    sceneMode: 'h5', // 'h5' | 'krn' | 'both'
-    fpsMode: 'comp', // 'comp' | '15' | '24' | '25' | '30' | '60' | 'custom'
+    selectedScenes: ['h5'], // multi-select subset of ['h5', 'krn', 'webp', 'pngseq']
+    sceneMode: 'h5', // legacy mirror for backward compatibility
+    outputPrefix: '', // global custom filename prefix (blank = comp name)
+    fpsMode: 'comp', // MP4 global FPS: 'comp' | '15' | '24' | '25' | '30' | '60' | 'custom'
     customFps: 30,
-    scaleMode: 'percent', // 'percent' | 'custom'
+    scaleMode: 'percent', // MP4 global scale: 'percent' | 'custom'
     scalePercent: 100,
     customWidth: '',
     customHeight: '',
@@ -31,10 +51,19 @@ function createDefaultState(presets) {
     updateMirrorPrefix: '',
     lastUpdateCheckAt: 0,
     skippedUpdateVersion: '',
-    // Active scene settings (synced when switching between H5 & KRN, preserved separately per scene!)
+    singleFrame: {
+      frameMode: 'current', // 'current' | 'first' | 'last' | 'custom'
+      customFrame: 0,
+      format: 'png', // 'png' | 'webp'
+      scaleMultiplier: 1, // 1 | 0.75 | 0.5
+      webpQuality: 85
+    },
+    // Per-scene settings preserved independently across H5, KRN, WebP, and PNG Sequence
     sceneConfigs: {
       h5: Object.assign({}, h5),
-      krn: Object.assign({}, krn)
+      krn: Object.assign({}, krn),
+      webp: Object.assign({}, webp),
+      pngseq: Object.assign({}, pngseq)
     }
   };
 }
@@ -48,8 +77,15 @@ function loadSavedState(presets) {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return defaults;
     const saved = JSON.parse(raw);
+    const selectedScenes = normalizeSelectedScenes(saved.selectedScenes, saved.sceneMode);
+    const savedSf = saved.singleFrame || {};
+
     return {
-      sceneMode: ['h5', 'krn', 'both'].includes(saved.sceneMode) ? saved.sceneMode : defaults.sceneMode,
+      selectedScenes,
+      sceneMode: selectedScenes.length === 2 && selectedScenes.includes('h5') && selectedScenes.includes('krn')
+        ? 'both'
+        : selectedScenes[0],
+      outputPrefix: typeof saved.outputPrefix === 'string' ? saved.outputPrefix : '',
       fpsMode: saved.fpsMode || defaults.fpsMode,
       customFps: Number(saved.customFps) || defaults.customFps,
       scaleMode: saved.scaleMode === 'custom' ? 'custom' : 'percent',
@@ -64,9 +100,22 @@ function loadSavedState(presets) {
       updateMirrorPrefix: typeof saved.updateMirrorPrefix === 'string' ? saved.updateMirrorPrefix : '',
       lastUpdateCheckAt: Number(saved.lastUpdateCheckAt) || 0,
       skippedUpdateVersion: typeof saved.skippedUpdateVersion === 'string' ? saved.skippedUpdateVersion : '',
+      singleFrame: {
+        frameMode: ['current', 'first', 'last', 'custom'].includes(savedSf.frameMode)
+          ? savedSf.frameMode
+          : defaults.singleFrame.frameMode,
+        customFrame: Math.max(0, Math.round(Number(savedSf.customFrame) || 0)),
+        format: savedSf.format === 'webp' ? 'webp' : 'png',
+        scaleMultiplier: [1, 0.75, 0.5].includes(Number(savedSf.scaleMultiplier))
+          ? Number(savedSf.scaleMultiplier)
+          : 1,
+        webpQuality: Math.max(1, Math.min(100, Number(savedSf.webpQuality) || 85))
+      },
       sceneConfigs: {
         h5: Object.assign({}, defaults.sceneConfigs.h5, (saved.sceneConfigs && saved.sceneConfigs.h5) || {}),
-        krn: Object.assign({}, defaults.sceneConfigs.krn, (saved.sceneConfigs && saved.sceneConfigs.krn) || {})
+        krn: Object.assign({}, defaults.sceneConfigs.krn, (saved.sceneConfigs && saved.sceneConfigs.krn) || {}),
+        webp: Object.assign({}, defaults.sceneConfigs.webp, (saved.sceneConfigs && saved.sceneConfigs.webp) || {}),
+        pngseq: Object.assign({}, defaults.sceneConfigs.pngseq, (saved.sceneConfigs && saved.sceneConfigs.pngseq) || {})
       }
     };
   } catch (e) {
@@ -92,7 +141,9 @@ function resetSceneToPreset(state, presets, sceneId) {
 
 module.exports = {
   STORAGE_KEY,
+  VALID_SCENES,
   loadScenePresets,
+  normalizeSelectedScenes,
   createDefaultState,
   loadSavedState,
   saveState,

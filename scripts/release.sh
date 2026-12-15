@@ -40,6 +40,7 @@ echo "==> [2/5] 运行全部自动化测试..."
 "$NODE_BIN" tests/test-updater.js
 "$NODE_BIN" tests/test-dependency-manager.js
 "$NODE_BIN" tests/test-e2e-ffmpeg.js
+"$NODE_BIN" tests/test-webp-png-frame.js
 
 echo "==> [3/5] 构建 macOS .pkg、跨平台 .zip 与 SHA256SUMS.txt..."
 "$SCRIPT_DIR/build-installer.sh"
@@ -79,7 +80,7 @@ EOF
   "$PKG_FILE" \
   "$ZIP_FILE" \
   "$SUMS_FILE" \
-  --title "v${VERSION} - Alpha MP4 Exporter (H5 / KRN)" \
+  --title "v${VERSION} - Alpha 动效导出器 (MP4 / WebP / PNG)" \
   --notes-file "$NOTES_TMP"
 
 echo ""

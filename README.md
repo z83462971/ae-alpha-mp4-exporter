@@ -8,20 +8,22 @@
   <img src="https://img.shields.io/badge/After%20Effects-CC%202019--2025%2B-9999FF?style=flat-square" alt="After Effects" />
   <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows-3b82f6?style=flat-square" alt="Platform" />
   <img src="https://img.shields.io/badge/Scenes-H5%20%26%20KRN%20(VAP)-8b5cf6?style=flat-square" alt="Scenes" />
-  <img src="https://img.shields.io/badge/Version-v1.2.0-22c55e?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/Version-v1.3.0-22c55e?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/License-MIT-f59e0b?style=flat-square" alt="License" />
 </p>
 
-一款面向 **Adobe After Effects (CC 2019–2025+)** 的开源 CEP 扩展插件。帮助动效设计师和前端 / 客户端工程师**一键将 AE 合成导出为透明通道 MP4（RGB + Alpha 拼接视频）**，开箱适配 **H5** 与 **KRN（端上 / React Native / VAP）** 业务场景，省去“先导序列帧 → 传转换网站 → 手动调参 → 肉眼验黑边”的繁琐流程。
+一款面向 **Adobe After Effects (CC 2019–2025+)** 的开源 CEP 扩展插件。帮助动效设计师和前端 / 客户端工程师**一键将 AE 合成导出为透明通道 MP4（H5 / KRN VAP）、透明 WebP 动图、无损 PNG 序列及任意单帧透明图**，复用单次 AE 渲染并行产出多种格式，省去“先导序列帧 → 传转换网站 → 手动调参 → 肉眼验黑边”的繁琐流程。
 
 ---
 
 ## 核心特性
 
-- **H5 / KRN 场景预设 & 双端复用渲染**
-  - **H5 场景**：默认 H.264 (`libx264`, `yuv420p`, `main` profile, `+faststart`) + 左 RGB 右 Alpha + 2px 对齐 + 默认静音（满足浏览器自动播放策略）。
-  - **KRN 场景**：默认左 RGB 右 Alpha + 16px 硬解对齐 + 标准 **VAP `vapc` MP4 Box 元数据注入**，支持切换 **H.264 / H.265 (`libx265` + `hvc1` tag)** 与 **Alpha 1/2 缩放**。
-  - **H5 + KRN 双端一键导出**：仅需 AE 渲染一次透明母版，FFmpeg 连续产出双端两份 MP4，节省一半渲染等待时间。
+- **多格式并行导出 & 复用单次渲染**
+  - **H5 MP4**：默认 H.264 (`libx264`, `yuv420p`, `main` profile, `+faststart`) + 左 RGB 右 Alpha + 2px 对齐 + 默认静音（满足浏览器自动播放策略）。
+  - **KRN MP4**：默认左 RGB 右 Alpha + 16px 硬解对齐 + 标准 **VAP `vapc` MP4 Box 元数据注入**，支持切换 **H.264 / H.265 (`libx265` + `hvc1` tag)** 与 **Alpha 1/2 缩放**。
+  - **WebP 透明动图**：独立帧率与最大总帧数限制、独立缩放倍数（`1x/0.75x/0.5x/0.25x`/自定义倍数/宽高）、质量滑块与无损模式、循环次数，以及**两阶段智能体积上限控制**（质量二分搜索 + 可选先降缩放后降帧率兜底）；自动兼容 FFmpeg `libwebp_anim` 与本机 `img2webp` 双引擎。
+  - **PNG 序列 & 快捷导出单帧**：无损 32-bit Straight-Alpha RGBA PNG 序列自动输出至 `{前缀}_png/{前缀}_00000.png` 独立子目录；合成卡片内置常驻**「快捷导出当前帧」**（支持当前帧 / 首帧 / 尾帧 / 指定帧号、PNG / 静态 WebP、`1x / 0.75x / 0.5x`，强制全分辨率抓取）。
+  - **多选同批复用渲染 & 全局统一命名**：任意多选 `H5 / KRN / WebP / PNG 序列`，仅需 AE 渲染一次透明母版即连续产出全部格式，支持全局自定义输出文件名前缀。
 - **Straight Alpha 零黑边管线**
   - 自动匹配 AE 内置带 Alpha 模板（如 `高质量（带 Alpha）` / `High Quality with Alpha` / `无损（带 Alpha）`）直出无损 ProRes 4444 `.mov` 母版，兼容中英文 AE 且支持回退 PNG/TIFF 序列帧；
   - 导出过程自动保护并还原用户原有渲染队列，转码完成后自动清理临时文件。
@@ -72,8 +74,8 @@
 
 前往本仓库 **[Releases 页面](../../releases)** 下载最新版安装包：
 
-- **macOS**：下载 `AlphaMP4Exporter-1.2.0-macOS.pkg`，双击按向导安装（若系统提示未验证开发者，右键该文件选择「打开」即可）。安装过程会自动开启 Adobe CEP `PlayerDebugMode`。
-- **Windows / macOS 免密码安装**：下载 `AlphaMP4Exporter-1.2.0.zip` 并解压：
+- **macOS**：下载 `AlphaMP4Exporter-1.3.0-macOS.pkg`，双击按向导安装（若系统提示未验证开发者，右键该文件选择「打开」即可）。安装过程会自动开启 Adobe CEP `PlayerDebugMode`。
+- **Windows / macOS 免密码安装**：下载 `AlphaMP4Exporter-1.3.0.zip` 并解压：
   - macOS 双击 `install-macOS.command`
   - Windows 双击 `install-Windows.bat`
 
@@ -165,6 +167,7 @@ Windows 直接双击运行 `scripts\install-win.bat`。
 
 | 版本 | 日期 | 主要更新 |
 | :--- | :--- | :--- |
+| **v1.3.0** | 2026-12-15 | 新增 WebP 透明动图导出（独立帧率/最大帧数/缩放倍数/质量与无损/循环/两阶段智能体积控制/`libwebp` + `img2webp` 双引擎）、无损 32-bit RGBA PNG 序列导出（独立子目录）、常驻快捷导出单帧（全分辨率 `saveFrameToPng`）、多格式并行复用渲染、全局输出文件名前缀与统一透明预览弹窗。 |
 | **v1.2.0** | 2026-12-10 | 新增「一键环境体检与依赖安装」弹窗（检测 FFmpeg / libx264 & libx265 / AE 带 Alpha 输出模板 / 目录权限）、免 Homebrew / 免密码一键下载安装静态 FFmpeg（自动清 macOS 隔离属性并复用国内镜像前缀）以及缺失 FFmpeg 自动引导横幅。 |
 | **v1.1.0** | 2026-12-10 | 新增插件自动更新功能（24h 静默检查、智能混合原地热更新 / `.pkg` 安装向导唤起、SHA256 完整性校验、备份回滚、`bin/` 保留、开发软链防误覆盖、可选国内镜像加速前缀）与 `scripts/release.sh` 一键发版脚本。 |
 | **v1.0.1** | 2026-12-10 | 适配中文及新版 AE 内置带 Alpha 模板直出 ProRes 4444 无损母版（大幅提速，自动回退序列帧）；修复 FFmpeg `scale` 自动协商丢弃 Alpha 通道问题并通过像素级测试验证零黑边；修复面板按钮折行；新增 macOS `.pkg` 与跨平台 `.zip` 一键安装包。 |
