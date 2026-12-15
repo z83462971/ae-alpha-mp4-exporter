@@ -8,7 +8,7 @@
   <img src="https://img.shields.io/badge/After%20Effects-CC%202019--2025%2B-9999FF?style=flat-square" alt="After Effects" />
   <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows-3b82f6?style=flat-square" alt="Platform" />
   <img src="https://img.shields.io/badge/Scenes-H5%20%26%20KRN%20(VAP)-8b5cf6?style=flat-square" alt="Scenes" />
-  <img src="https://img.shields.io/badge/Version-v1.3.1-22c55e?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/Version-v1.3.2-22c55e?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/License-MIT-f59e0b?style=flat-square" alt="License" />
 </p>
 
@@ -74,8 +74,8 @@
 
 前往本仓库 **[Releases 页面](../../releases)** 下载最新版安装包：
 
-- **macOS**：下载 `AlphaMP4Exporter-1.3.1-macOS.pkg`，双击按向导安装（若系统提示未验证开发者，右键该文件选择「打开」即可）。安装过程会自动开启 Adobe CEP `PlayerDebugMode`。
-- **Windows / macOS 免密码安装**：下载 `AlphaMP4Exporter-1.3.1.zip` 并解压：
+- **macOS**：下载 `AlphaMP4Exporter-1.3.2-macOS.pkg`，双击按向导安装（若系统提示未验证开发者，右键该文件选择「打开」即可）。安装过程会自动开启 Adobe CEP `PlayerDebugMode`。
+- **Windows / macOS 免密码安装**：下载 `AlphaMP4Exporter-1.3.2.zip` 并解压：
   - macOS 双击 `install-macOS.command`
   - Windows 双击 `install-Windows.bat`
 
@@ -167,6 +167,7 @@ Windows 直接双击运行 `scripts\install-win.bat`。
 
 | 版本 | 日期 | 主要更新 |
 | :--- | :--- | :--- |
+| **v1.3.2** | 2026-12-15 | 修复面板无法滚动导致「高级设置」被截断的布局 Bug（展开时自动平滑滚动到可视区）；将「目标合成」弱化合并为「导出目标」卡片顶部单行信息条。 |
 | **v1.3.1** | 2026-12-15 | 精简「导出当前帧」为零配置多选目标并改为 5 按钮紧凑单排排布；升级本地 JSON 文件持久化配置（跨 AE 版本与缓存清理不丢设置，重开面板自动清空临时文件名前缀）。 |
 | **v1.3.0** | 2026-12-15 | 新增 WebP 透明动图导出（独立帧率/最大帧数/缩放倍数/质量与无损/循环/两阶段智能体积控制/`libwebp` + `img2webp` 双引擎）、无损 32-bit RGBA PNG 序列导出（独立子目录）、常驻快捷导出单帧（全分辨率 `saveFrameToPng`）、多格式并行复用渲染、全局输出文件名前缀与统一透明预览弹窗。 |
 | **v1.2.0** | 2026-12-10 | 新增「一键环境体检与依赖安装」弹窗（检测 FFmpeg / libx264 & libx265 / AE 带 Alpha 输出模板 / 目录权限）、免 Homebrew / 免密码一键下载安装静态 FFmpeg（自动清 macOS 隔离属性并复用国内镜像前缀）以及缺失 FFmpeg 自动引导横幅。 |

@@ -153,7 +153,9 @@ html, body {
 /* Body */
 .app-body {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 10px 12px 14px;
   display: flex;
   flex-direction: column;
@@ -165,12 +167,17 @@ html, body {
 }
 
 .app-body::-webkit-scrollbar-thumb {
-  background: #3f3f46;
+  background: #4b4b53;
   border-radius: 3px;
+}
+
+.app-body::-webkit-scrollbar-thumb:hover {
+  background: #63636e;
 }
 
 /* Cards */
 .card {
+  flex-shrink: 0;
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -194,24 +201,50 @@ html, body {
   letter-spacing: 0.3px;
 }
 
-/* Comp Card */
-.comp-summary {
-  margin-top: 6px;
+/* Weakened Inline Comp Info Bar (merged inside Target Card) */
+.comp-inline-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 7px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 
-.comp-name {
-  font-size: 13px;
+.comp-inline-info {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+}
+
+.comp-inline-label {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.comp-inline-name {
+  font-size: 11.5px;
   font-weight: 600;
-  color: var(--text-primary);
+  color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  max-width: 140px;
+  flex-shrink: 1;
 }
 
-.comp-meta {
-  margin-top: 2px;
-  font-size: 11px;
-  color: var(--text-secondary);
+.comp-inline-meta {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 2;
 }
 
 .mini-segmented {

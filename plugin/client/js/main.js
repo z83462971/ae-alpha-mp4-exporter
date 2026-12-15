@@ -248,8 +248,9 @@
 
     const comps = getEffectiveTargetComps();
     if (comps.length === 0) {
-      $('compNameText').textContent = '未检测到激活或选中的合成';
-      $('compMetaText').textContent = '请在 AE 中打开合成或选中合成后点击右上角刷新';
+      $('compNameText').textContent = '未检测到合成';
+      $('compNameText').title = '';
+      $('compMetaText').textContent = '请在 AE 中打开或选中合成后点击 ↻';
       $('frameToggleLabel').textContent = '导出当前帧';
       updateExportButtonState();
       updateGeometryBadge();
@@ -260,15 +261,20 @@
     if (comps.length === 1) {
       const c = comps[0];
       $('compNameText').textContent = c.name;
+      $('compNameText').title = c.name;
       const spanDur = state.timeSpanMode === 'workArea' ? c.workAreaDuration : c.duration;
-      const curF = c.currentFrame != null ? ` · 当前 f${c.currentFrame}` : '';
-      $('compMetaText').textContent =
-        `${c.width}×${c.height} · ${formatFpsDisplay(c.frameRate)} fps · 时长 ${formatDuration(spanDur)}${curF}${c.hasAudio ? ' · 含音频' : ''}`;
+      const curF = c.currentFrame != null ? ` · f${c.currentFrame}` : '';
+      const meta = `${c.width}×${c.height} · ${formatFpsDisplay(c.frameRate)}fps · ${formatDuration(spanDur)}${curF}${c.hasAudio ? ' · 含音频' : ''}`;
+      $('compMetaText').textContent = meta;
+      $('compMetaText').title = meta;
       $('frameToggleLabel').textContent = '导出当前帧';
     } else {
-      $('compNameText').textContent = `批量模式：已选 ${comps.length} 个合成`;
+      $('compNameText').textContent = `已选 ${comps.length} 个合成`;
       const names = comps.slice(0, 3).map((c) => c.name).join('、');
-      $('compMetaText').textContent = comps.length > 3 ? `${names} 等 ${comps.length} 个合成` : names;
+      const meta = comps.length > 3 ? `${names} 等` : names;
+      $('compNameText').title = comps.map((c) => c.name).join('、');
+      $('compMetaText').textContent = meta;
+      $('compMetaText').title = comps.map((c) => c.name).join('、');
       $('frameToggleLabel').textContent = '导出当前帧';
     }
 
@@ -1680,6 +1686,14 @@
       const body = $('advancedBody');
       const expanded = body.classList.toggle('hidden') === false;
       $('btnToggleAdvanced').setAttribute('aria-expanded', String(expanded));
+      if (expanded) {
+        setTimeout(() => {
+          const card = $('btnToggleAdvanced').closest('.accordion-card');
+          if (card && typeof card.scrollIntoView === 'function') {
+            card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+        }, 40);
+      }
     });
 
     // Advanced MP4 fields

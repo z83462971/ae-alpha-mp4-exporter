@@ -49,23 +49,20 @@
 
     <!-- Scrollable Main Body -->
     <main class="app-body">
-      <!-- Target Comp Card -->
-      <section class="card comp-card">
-        <div class="card-row space-between">
-          <span class="section-label">目标合成</span>
+      <!-- Merged Target Comp Bar + Multi-Select Target Format Selector -->
+      <section class="card">
+        <div class="comp-inline-bar">
+          <div class="comp-inline-info">
+            <span class="comp-inline-label">合成</span>
+            <span class="comp-inline-name" id="compNameText">正在读取 AE 合成...</span>
+            <span class="comp-inline-meta" id="compMetaText">--</span>
+          </div>
           <div id="batchToggleWrap" class="mini-segmented hidden">
             <button type="button" class="mini-seg-btn active" data-target-mode="active">当前合成</button>
             <button type="button" class="mini-seg-btn" data-target-mode="selected" id="btnTargetSelected">批量已选 (0)</button>
           </div>
         </div>
-        <div id="compSummary" class="comp-summary">
-          <div class="comp-name" id="compNameText">正在读取 AE 合成...</div>
-          <div class="comp-meta" id="compMetaText">--</div>
-        </div>
-      </section>
 
-      <!-- Multi-Select Target Format Selector -->
-      <section class="card">
         <div class="card-row space-between">
           <span class="section-label">导出目标（可多选）</span>
           <span class="geometry-badge" id="geometryPreviewBadge">--</span>
