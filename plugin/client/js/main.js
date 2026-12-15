@@ -6,8 +6,6 @@
     ? window.cep_node.require
     : require;
 
-  const fs = nodeRequire('fs');
-  const os = nodeRequire('os');
   const path = nodeRequire('path');
   const { pathToFileURL } = nodeRequire('url');
   const { execFile } = nodeRequire('child_process');
@@ -35,7 +33,8 @@
     h5: 'H5',
     krn: 'KRN',
     webp: 'WebP',
-    pngseq: 'PNG序列'
+    pngseq: 'PNG序列',
+    frame: '当前帧'
   };
 
   // Runtime state
@@ -197,37 +196,14 @@
 
   // ---- UI Rendering ----
 
-  function updateQuickFrameButton() {
-    const sf = state.singleFrame;
-    const comp = aeContext.activeComp || aeContext.selectedComps[0] || null;
-    const fmtTag = sf.format === 'webp' ? 'WebP' : 'PNG';
-    const scaleTag = Number(sf.scaleMultiplier) !== 1 ? ` ${sf.scaleMultiplier}x` : '';
-    let label = '快捷导出当前帧';
-
-    if (sf.frameMode === 'current') {
-      const fNum = comp && comp.currentFrame != null ? ` f${comp.currentFrame}` : '';
-      label = `导出当前帧${fNum} (${fmtTag}${scaleTag})`;
-    } else if (sf.frameMode === 'first') {
-      label = `导出首帧 (${fmtTag}${scaleTag})`;
-    } else if (sf.frameMode === 'last') {
-      label = `导出尾帧 (${fmtTag}${scaleTag})`;
-    } else {
-      label = `导出第 ${sf.customFrame} 帧 (${fmtTag}${scaleTag})`;
-    }
-
-    $('quickFrameBtnLabel').textContent = label;
-    const needsFfmpeg = sf.format === 'webp' || Math.abs(Number(sf.scaleMultiplier) - 1) > 0.001;
-    const webpBlocked = sf.format === 'webp' && !ffmpegInfo.hasLibwebp && !ffmpegInfo.hasCwebp && !ffmpegInfo.hasImg2webp;
-    $('btnQuickSingleFrame').disabled = isExporting || !comp || (needsFfmpeg && !ffmpegInfo.found && sf.format === 'png') || webpBlocked;
-  }
-
   function updateExportButtonState() {
     const comps = getEffectiveTargetComps();
     const selected = getSelectedScenes();
     const needsMp4 = selected.includes('h5') || selected.includes('krn');
     const needsWebp = selected.includes('webp');
+    const needsFfmpeg = selected.some((id) => id !== 'frame');
 
-    let ready = comps.length > 0 && ffmpegInfo.found;
+    let ready = comps.length > 0 && (!needsFfmpeg || ffmpegInfo.found);
     if (needsMp4 && !ffmpegInfo.hasLibx264) ready = false;
     if (needsWebp && !ffmpegInfo.canExportWebp) ready = false;
 
@@ -238,13 +214,17 @@
       const id = selected[0];
       if (id === 'webp') btn.textContent = '一键导出透明 WebP';
       else if (id === 'pngseq') btn.textContent = '一键导出 PNG 序列';
-      else btn.textContent = `一键导出 ${presets.scenes[id].name}`;
+      else if (id === 'frame') {
+        const c = comps[0];
+        const fTag = comps.length === 1 && c && c.currentFrame != null ? ` (f${c.currentFrame})` : '';
+        btn.textContent = `一键导出当前帧${fTag}`;
+      } else {
+        btn.textContent = `一键导出 ${presets.scenes[id].name}`;
+      }
     } else {
       const labels = selected.map((id) => SCENE_SHORT_LABELS[id] || id.toUpperCase()).join(' + ');
       btn.textContent = `一键导出已选 ${selected.length} 项（${labels}）`;
     }
-
-    updateQuickFrameButton();
   }
 
   function renderCompCard() {
@@ -270,6 +250,7 @@
     if (comps.length === 0) {
       $('compNameText').textContent = '未检测到激活或选中的合成';
       $('compMetaText').textContent = '请在 AE 中打开合成或选中合成后点击右上角刷新';
+      $('frameToggleLabel').textContent = '导出当前帧';
       updateExportButtonState();
       updateGeometryBadge();
       updatePrefixPreviewHint();
@@ -283,10 +264,12 @@
       const curF = c.currentFrame != null ? ` · 当前 f${c.currentFrame}` : '';
       $('compMetaText').textContent =
         `${c.width}×${c.height} · ${formatFpsDisplay(c.frameRate)} fps · 时长 ${formatDuration(spanDur)}${curF}${c.hasAudio ? ' · 含音频' : ''}`;
+      $('frameToggleLabel').textContent = '导出当前帧';
     } else {
       $('compNameText').textContent = `批量模式：已选 ${comps.length} 个合成`;
       const names = comps.slice(0, 3).map((c) => c.name).join('、');
       $('compMetaText').textContent = comps.length > 3 ? `${names} 等 ${comps.length} 个合成` : names;
+      $('frameToggleLabel').textContent = '导出当前帧';
     }
 
     updateExportButtonState();
@@ -303,6 +286,12 @@
     }
     const cfg = getActiveEditingConfig();
     const durationSec = state.timeSpanMode === 'workArea' ? sample.workAreaDuration : sample.duration;
+
+    if (editingScene === 'frame') {
+      const fNum = sample.currentFrame != null ? ` · f${sample.currentFrame}` : '';
+      $('geometryPreviewBadge').textContent = `${sample.width}×${sample.height}${fNum} · 1x PNG`;
+      return;
+    }
 
     if (editingScene === 'webp' || editingScene === 'pngseq') {
       const dims = ffmpegBuilder.computeScaledDimensions({
@@ -353,14 +342,21 @@
     if (selected.includes('krn')) examples.push(`${base}_krn.mp4`);
     if (selected.includes('webp')) examples.push(`${base}.webp`);
     if (selected.includes('pngseq')) examples.push(`${base}_png/${base}_00000.png`);
+    if (selected.includes('frame')) {
+      const fIdx = comps[0] && comps[0].currentFrame != null ? comps[0].currentFrame : 0;
+      examples.push(`${base}_f${String(fIdx).padStart(5, '0')}.png`);
+    }
 
     $('prefixPreviewHint').textContent = `输出示例：${examples.join('  ·  ')}`;
   }
 
   function renderSceneControls() {
     const selected = getSelectedScenes();
-    if (!selected.includes(editingScene)) {
-      editingScene = selected[0];
+    const configurable = selected.filter((id) => id !== 'frame');
+    if (configurable.length === 0) {
+      editingScene = 'frame';
+    } else if (!configurable.includes(editingScene)) {
+      editingScene = configurable[0];
     }
 
     $('sceneModeGroup').querySelectorAll('.target-toggle').forEach((btn) => {
@@ -369,10 +365,10 @@
 
     const dualTabs = $('dualEditTabs');
     const tabsContainer = $('editTabsContainer');
-    if (selected.length > 1) {
+    if (configurable.length > 1) {
       dualTabs.classList.remove('hidden');
       tabsContainer.innerHTML = '';
-      selected.forEach((id) => {
+      configurable.forEach((id) => {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = `dual-tab${id === editingScene ? ' active' : ''}`;
@@ -384,7 +380,13 @@
         `多格式并行模式（共 ${selected.length} 项）：复用单次 AE 渲染连续产出，点击上方标签分别微调各格式参数。`;
     } else {
       dualTabs.classList.add('hidden');
-      $('sceneDescText').textContent = (presets.scenes[editingScene] && presets.scenes[editingScene].summary) || '';
+      if (selected.length > 1 && selected.includes('frame')) {
+        const primaryName = (presets.scenes[editingScene] && presets.scenes[editingScene].name) || editingScene.toUpperCase();
+        $('sceneDescText').textContent =
+          `并行模式：同时导出 ${primaryName} 与当前帧（1x 透明 PNG），下方仅展示 ${primaryName} 可调参数。`;
+      } else {
+        $('sceneDescText').textContent = (presets.scenes[editingScene] && presets.scenes[editingScene].summary) || '';
+      }
     }
 
     syncFormFromState();
@@ -419,23 +421,18 @@
     const isMp4 = editingScene === 'h5' || editingScene === 'krn';
     const isWebp = editingScene === 'webp';
     const isPngSeq = editingScene === 'pngseq';
+    const isFrameOnly = editingScene === 'frame';
 
     // Toggle format-specific form groups & advanced sections
     $('mp4FieldsGroup').classList.toggle('hidden', !isMp4);
     $('webpFieldsGroup').classList.toggle('hidden', !isWebp);
     $('pngseqFieldsGroup').classList.toggle('hidden', !isPngSeq);
+    $('formDivider').classList.toggle('hidden', isFrameOnly);
+    $('timeSpanRow').classList.toggle('hidden', isFrameOnly);
 
     $('mp4AdvancedFields').classList.toggle('hidden', !isMp4);
     $('webpAdvancedFields').classList.toggle('hidden', !isWebp);
-
-    // Quick single-frame options
-    const sf = state.singleFrame;
-    $('selectSfMode').value = sf.frameMode;
-    $('inputSfCustomFrame').value = sf.customFrame;
-    $('inputSfCustomFrame').classList.toggle('hidden', sf.frameMode !== 'custom');
-    $('selectSfFormat').value = sf.format;
-    $('selectSfScale').value = String(sf.scaleMultiplier);
-    updateQuickFrameButton();
+    $('btnResetScenePreset').classList.toggle('hidden', isFrameOnly);
 
     // Global controls
     $('timeSpanGroup').querySelectorAll('.seg-btn').forEach((btn) => {
@@ -1212,121 +1209,6 @@
     }
   }
 
-  async function startQuickSingleFrameExport() {
-    if (isExporting) return;
-    showError('');
-
-    await refreshAEContext();
-    const comp = aeContext.activeComp || aeContext.selectedComps[0];
-    if (!comp) {
-      showError('请先在 After Effects 中打开或选中一个合成。');
-      return;
-    }
-
-    const sf = state.singleFrame;
-    const outputDir = exporter.resolveOutputDir(state.outputDir, aeContext.projectPath);
-    const baseName = exporter.resolveBaseName(comp.name, state.outputPrefix, 1);
-
-    isExporting = true;
-    activeCancelToken = exporter.createCancelToken();
-    updateExportButtonState();
-    $('progressBox').classList.remove('hidden');
-    $('progressPhaseBadge').textContent = '抓取单帧';
-    $('progressPercentText').textContent = '35%';
-    $('progressBarFill').style.width = '35%';
-    $('progressDetailText').textContent = `正在全分辨率抓取单帧 (${comp.name})...`;
-
-    const tempDir = path.join(os.tmpdir(), `ae-alpha-frame-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
-    fs.mkdirSync(tempDir, { recursive: true });
-    const rawCapturePath = path.join(tempDir, 'raw_frame.png');
-
-    try {
-      const payload = JSON.stringify(JSON.stringify({
-        compId: comp.id,
-        frameMode: sf.frameMode,
-        customFrame: sf.customFrame,
-        timeSpanMode: state.timeSpanMode,
-        outputPath: rawCapturePath
-      }));
-
-      const capRes = await evalScriptAsync(`AlphaMP4Host.captureSingleFrame(${payload})`);
-      if (!capRes || !capRes.ok) {
-        throw new Error((capRes && capRes.error) || 'AE 单帧抓取失败');
-      }
-
-      let sourcePngPath = capRes.outputPath || rawCapturePath;
-
-      // If AE used 1-frame renderQueue fallback, normalize to a single PNG first
-      if (capRes.strategy === 'renderQueue') {
-        if (capRes.inputMode === 'sequence') {
-          const seq = exporter.scanImageSequence(capRes.tempDir || tempDir, capRes.ext || 'png');
-          if (seq.count === 0) throw new Error('单帧渲染未输出有效帧文件');
-          const firstFile = path.join(capRes.tempDir || tempDir, `frame_${String(seq.startNumber).padStart(seq.digitWidth, '0')}.${capRes.ext || 'png'}`);
-          sourcePngPath = firstFile;
-        } else {
-          if (!ffmpegInfo.found) throw new Error('单帧回退模式需要 FFmpeg 提取视频帧');
-          const vidPath = exporter.findIntermediateVideo(capRes.tempDir || tempDir, capRes.renderedFilePath);
-          if (!vidPath) throw new Error('未找到单帧渲染的临时视频文件');
-          await exporter.exportSingleFrameFromPng({
-            capturedPngPath: vidPath,
-            sourceWidth: capRes.width || comp.width,
-            sourceHeight: capRes.height || comp.height,
-            frameIndex: capRes.frameIndex,
-            outputDir: tempDir,
-            baseName: 'extracted',
-            conflictStrategy: 'overwrite',
-            format: 'png',
-            scaleMultiplier: 1,
-            ffmpegPath: ffmpegInfo.path,
-            cancelToken: activeCancelToken
-          });
-          const extracted = path.join(tempDir, `extracted_f${String(capRes.frameIndex || 0).padStart(5, '0')}.png`);
-          sourcePngPath = extracted;
-        }
-      }
-
-      $('progressPercentText').textContent = '75%';
-      $('progressBarFill').style.width = '75%';
-      $('progressDetailText').textContent = `正在保存${sf.format === 'webp' ? '静态 WebP' : '透明 PNG'}...`;
-
-      const frameResult = await exporter.exportSingleFrameFromPng({
-        capturedPngPath: sourcePngPath,
-        sourceWidth: capRes.width || comp.width,
-        sourceHeight: capRes.height || comp.height,
-        frameIndex: capRes.frameIndex != null ? capRes.frameIndex : (comp.currentFrame || 0),
-        outputDir,
-        baseName,
-        conflictStrategy: state.conflictStrategy,
-        format: sf.format,
-        scaleMultiplier: sf.scaleMultiplier,
-        webpQuality: sf.webpQuality,
-        ffmpegPath: ffmpegInfo.found ? ffmpegInfo.path : '',
-        hasLibwebp: ffmpegInfo.hasLibwebp,
-        cwebpPath: ffmpegInfo.cwebpPath,
-        img2webpPath: ffmpegInfo.img2webpPath,
-        cancelToken: activeCancelToken
-      });
-
-      frameResult.compName = comp.name;
-      exportResults.push(frameResult);
-      if (exportResults.length > 20) exportResults = exportResults.slice(-20);
-      renderResults();
-
-      $('progressPhaseBadge').textContent = '单帧已导出';
-      $('progressPercentText').textContent = '100%';
-      $('progressBarFill').style.width = '100%';
-      $('progressDetailText').textContent = `已保存 ${frameResult.fileName} (${formatBytes(frameResult.fileSize)})`;
-    } catch (err) {
-      showError(err ? err.message : '单帧导出失败');
-      $('progressBox').classList.add('hidden');
-    } finally {
-      try { fs.rmSync(tempDir, { recursive: true, force: true }); } catch (e) {}
-      isExporting = false;
-      activeCancelToken = null;
-      renderCompCard();
-    }
-  }
-
   async function startExport() {
     if (isExporting) return;
     showError('');
@@ -1338,7 +1220,10 @@
       return;
     }
 
-    if (!ffmpegInfo.found) {
+    const selected = getSelectedScenes();
+    const needsFfmpeg = selected.some((id) => id !== 'frame');
+
+    if (needsFfmpeg && !ffmpegInfo.found) {
       await detectFFmpeg();
       if (!ffmpegInfo.found) {
         showError(ffmpegInfo.error || '未找到可用 FFmpeg');
@@ -1346,7 +1231,6 @@
       }
     }
 
-    const selected = getSelectedScenes();
     if (selected.includes('webp') && !ffmpegInfo.canExportWebp) {
       showError('当前环境缺少 libwebp / img2webp，无法导出 WebP。请点击右上角「环境体检」一键安装静态版 FFmpeg。');
       return;
@@ -1361,7 +1245,6 @@
     $('progressPercentText').textContent = '0%';
     $('progressPhaseBadge').textContent = '准备中';
     $('progressDetailText').textContent = '正在初始化导出任务...';
-    updateQuickFrameButton();
 
     try {
       const { results } = await exporter.runExportPipeline({
@@ -1369,7 +1252,7 @@
         projectPath: aeContext.projectPath,
         state,
         presets,
-        ffmpegPath: ffmpegInfo.path,
+        ffmpegPath: ffmpegInfo.found ? ffmpegInfo.path : '',
         ffmpegCapabilities: {
           hasLibwebp: ffmpegInfo.hasLibwebp,
           img2webpPath: ffmpegInfo.img2webpPath,
@@ -1380,9 +1263,14 @@
           const payload = JSON.stringify(JSON.stringify(opts));
           return evalScriptAsync(`AlphaMP4Host.renderCompToPngSequence(${payload})`);
         },
+        captureFrameInAE: (opts) => {
+          const payload = JSON.stringify(JSON.stringify(opts));
+          return evalScriptAsync(`AlphaMP4Host.captureSingleFrame(${payload})`);
+        },
         onProgress: (info) => {
           let phaseLabel = 'FFmpeg 转码';
           if (info.phase === 'ae-render') phaseLabel = 'AE 渲染';
+          else if (info.phase === 'frame-capture') phaseLabel = '导出当前帧';
           else if (info.phase === 'webp-encode') phaseLabel = 'WebP 编码';
           else if (info.phase === 'png-encode') phaseLabel = 'PNG 序列';
           const prefix = info.totalComps > 1 ? `[${info.compIndex + 1}/${info.totalComps}] ` : '';
@@ -1402,7 +1290,9 @@
       $('progressPhaseBadge').textContent = '导出完成';
       $('progressPercentText').textContent = '100%';
       $('progressBarFill').style.width = '100%';
-      $('progressDetailText').textContent = `成功导出 ${results.length} 项透明动效资源`;
+      $('progressDetailText').textContent = results.length === 1 && results[0].sceneId === 'frame'
+        ? `已保存当前帧 ${results[0].fileName} (${formatBytes(results[0].fileSize)})`
+        : `成功导出 ${results.length} 项透明动效资源`;
     } catch (err) {
       if (err && err.message === 'EXPORT_CANCELLED') {
         $('progressPhaseBadge').textContent = '已取消';
@@ -1476,35 +1366,6 @@
   function bindEvents() {
     $('btnRefreshComp').addEventListener('click', refreshAEContext);
 
-    // Quick Single-Frame Capture Controls
-    $('btnQuickSingleFrame').addEventListener('click', startQuickSingleFrameExport);
-    $('btnToggleQuickFrameOpts').addEventListener('click', () => {
-      const box = $('quickFrameOptions');
-      const expanded = box.classList.toggle('hidden') === false;
-      $('btnToggleQuickFrameOpts').setAttribute('aria-expanded', String(expanded));
-      $('btnToggleQuickFrameOpts').textContent = expanded ? '收起 ▴' : '选帧/格式 ▾';
-    });
-    $('selectSfMode').addEventListener('change', (e) => {
-      state.singleFrame.frameMode = e.target.value;
-      configMod.saveState(state);
-      syncFormFromState();
-    });
-    $('inputSfCustomFrame').addEventListener('input', (e) => {
-      state.singleFrame.customFrame = Math.max(0, Math.round(Number(e.target.value) || 0));
-      configMod.saveState(state);
-      updateQuickFrameButton();
-    });
-    $('selectSfFormat').addEventListener('change', (e) => {
-      state.singleFrame.format = e.target.value === 'webp' ? 'webp' : 'png';
-      configMod.saveState(state);
-      updateQuickFrameButton();
-    });
-    $('selectSfScale').addEventListener('change', (e) => {
-      state.singleFrame.scaleMultiplier = Number(e.target.value) || 1;
-      configMod.saveState(state);
-      updateQuickFrameButton();
-    });
-
     // Dependency Diagnostics Modal Events
     $('btnFfmpegStatus').addEventListener('click', () => openDepModal(false));
     $('btnOpenDepModalAdv').addEventListener('click', () => openDepModal(false));
@@ -1557,7 +1418,9 @@
         }
       } else {
         selected.push(sceneId);
-        editingScene = sceneId;
+        if (sceneId !== 'frame' || selected.length === 1) {
+          editingScene = sceneId;
+        }
       }
 
       state.selectedScenes = configMod.normalizeSelectedScenes(selected);

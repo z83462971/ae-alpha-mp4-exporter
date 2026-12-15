@@ -1163,6 +1163,7 @@ async function runExportPipeline(params) {
     ffmpegPath,
     ffmpegCapabilities,
     renderCompInAE,
+    captureFrameInAE,
     onProgress,
     cancelToken
   } = params;
@@ -1173,7 +1174,9 @@ async function runExportPipeline(params) {
     ? state.selectedScenes.slice()
     : (state.sceneMode === 'both' ? ['h5', 'krn'] : [state.sceneMode || 'h5']);
 
-  const hasMp4 = targetScenes.includes('h5') || targetScenes.includes('krn');
+  const hasFrame = targetScenes.includes('frame');
+  const animScenes = targetScenes.filter((id) => id !== 'frame');
+  const hasMp4 = animScenes.includes('h5') || animScenes.includes('krn');
   const results = [];
   const totalComps = comps.length;
 
@@ -1186,11 +1189,100 @@ async function runExportPipeline(params) {
     const baseName = resolveBaseName(comp.name, state.outputPrefix, totalComps);
     const durationSec = state.timeSpanMode === 'workArea' ? comp.workAreaDuration : comp.duration;
 
-    // Determine the highest FPS required across all selected targets so AE renders only ONCE
+    // Optional fast path: capture current frame (1x full-res transparent PNG) when 'frame' is selected
+    if (hasFrame) {
+      if (typeof captureFrameInAE !== 'function') {
+        throw new Error('当前环境缺少单帧抓取回调');
+      }
+      const frameTempDir = path.join(
+        os.tmpdir(),
+        `ae-alpha-frame-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+      );
+      fs.mkdirSync(frameTempDir, { recursive: true });
+      const rawCapturePath = path.join(frameTempDir, 'raw_frame.png');
+
+      try {
+        if (typeof onProgress === 'function') {
+          onProgress({
+            phase: 'frame-capture',
+            compIndex: cIdx,
+            totalComps,
+            compName: comp.name,
+            percent: animScenes.length > 0 ? 15 : 40,
+            detail: `正在全分辨率导出当前帧 (${comp.name})...`
+          });
+        }
+
+        const capRes = await captureFrameInAE({
+          compId: comp.id,
+          frameMode: 'current',
+          timeSpanMode: state.timeSpanMode,
+          outputPath: rawCapturePath
+        });
+        if (!capRes || !capRes.ok) {
+          throw new Error((capRes && capRes.error) || 'AE 当前帧抓取失败');
+        }
+
+        let sourcePngPath = capRes.outputPath || rawCapturePath;
+        if (capRes.strategy === 'renderQueue') {
+          if (capRes.inputMode === 'sequence') {
+            const seq = scanImageSequence(capRes.tempDir || frameTempDir, capRes.ext || 'png');
+            if (seq.count === 0) throw new Error('当前帧渲染未输出有效帧文件');
+            sourcePngPath = path.join(
+              capRes.tempDir || frameTempDir,
+              `frame_${String(seq.startNumber).padStart(seq.digitWidth, '0')}.${capRes.ext || 'png'}`
+            );
+          } else {
+            if (!ffmpegPath) throw new Error('单帧回退模式需要 FFmpeg 提取视频帧');
+            const vidPath = findIntermediateVideo(capRes.tempDir || frameTempDir, capRes.renderedFilePath);
+            if (!vidPath) throw new Error('未找到当前帧渲染的临时视频文件');
+            const extractedRes = await exportSingleFrameFromPng({
+              capturedPngPath: vidPath,
+              sourceWidth: capRes.width || comp.width,
+              sourceHeight: capRes.height || comp.height,
+              frameIndex: capRes.frameIndex,
+              outputDir: frameTempDir,
+              baseName: 'extracted',
+              conflictStrategy: 'overwrite',
+              format: 'png',
+              scaleMultiplier: 1,
+              ffmpegPath,
+              cancelToken
+            });
+            sourcePngPath = extractedRes.outputPath;
+          }
+        }
+
+        const frameResult = await exportSingleFrameFromPng({
+          capturedPngPath: sourcePngPath,
+          sourceWidth: capRes.width || comp.width,
+          sourceHeight: capRes.height || comp.height,
+          frameIndex: capRes.frameIndex != null ? capRes.frameIndex : (comp.currentFrame || 0),
+          outputDir,
+          baseName,
+          conflictStrategy: state.conflictStrategy,
+          format: 'png',
+          scaleMultiplier: 1,
+          ffmpegPath: ffmpegPath || '',
+          cancelToken
+        });
+        frameResult.compName = comp.name;
+        results.push(frameResult);
+      } finally {
+        cleanupDirSafe(frameTempDir);
+      }
+    }
+
+    // If only 'frame' was selected, skip the full AE video render queue completely!
+    if (animScenes.length === 0) {
+      continue;
+    }
+
+    // Determine the highest FPS required across all selected animation targets so AE renders only ONCE
     const mp4Fps = computeTargetFps(comp.frameRate, state.fpsMode, state.customFps);
     const requiredFpsList = [];
     if (hasMp4) requiredFpsList.push(mp4Fps);
-    if (targetScenes.includes('webp') && state.sceneConfigs.webp) {
+    if (animScenes.includes('webp') && state.sceneConfigs.webp) {
       requiredFpsList.push(computeEffectiveFps({
         compFps: comp.frameRate,
         durationSec,
@@ -1200,7 +1292,7 @@ async function runExportPipeline(params) {
         maxFrames: state.sceneConfigs.webp.maxFrames
       }).outputFps);
     }
-    if (targetScenes.includes('pngseq') && state.sceneConfigs.pngseq) {
+    if (animScenes.includes('pngseq') && state.sceneConfigs.pngseq) {
       requiredFpsList.push(computeEffectiveFps({
         compFps: comp.frameRate,
         durationSec,
@@ -1291,13 +1383,13 @@ async function runExportPipeline(params) {
         throw new Error((aeRes && aeRes.error) || 'AE 渲染失败');
       }
 
-      // Phase 2: Encode each selected target reusing the single AE intermediate
-      for (let sIdx = 0; sIdx < targetScenes.length; sIdx++) {
+      // Phase 2: Encode each selected animation target reusing the single AE intermediate
+      for (let sIdx = 0; sIdx < animScenes.length; sIdx++) {
         if (cancelToken && cancelToken.cancelled) {
           throw new Error('EXPORT_CANCELLED');
         }
 
-        const sceneId = targetScenes[sIdx];
+        const sceneId = animScenes[sIdx];
         const sceneMeta = presets.scenes[sceneId] || { name: sceneId.toUpperCase(), fileSuffix: sceneId };
         const sceneConfig = state.sceneConfigs[sceneId];
         let encoded;
@@ -1334,7 +1426,7 @@ async function runExportPipeline(params) {
                   compIndex: cIdx,
                   totalComps,
                   sceneIndex: sIdx,
-                  totalScenes: targetScenes.length,
+                  totalScenes: animScenes.length,
                   sceneId,
                   compName: comp.name,
                   percent: pct,
@@ -1368,7 +1460,7 @@ async function runExportPipeline(params) {
                   compIndex: cIdx,
                   totalComps,
                   sceneIndex: sIdx,
-                  totalScenes: targetScenes.length,
+                  totalScenes: animScenes.length,
                   sceneId,
                   compName: comp.name,
                   percent: pct,
@@ -1409,7 +1501,7 @@ async function runExportPipeline(params) {
                   compIndex: cIdx,
                   totalComps,
                   sceneIndex: sIdx,
-                  totalScenes: targetScenes.length,
+                  totalScenes: animScenes.length,
                   sceneId,
                   compName: comp.name,
                   percent: pct,

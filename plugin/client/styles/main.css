@@ -1194,93 +1194,26 @@ html, body {
 }
 
 
-/* Quick Single-Frame Capture Bar */
-.quick-frame-bar {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px dashed var(--border);
-}
-
-.quick-frame-btn {
-  flex: 1;
-  height: 26px;
-  padding: 0 10px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  border-radius: var(--radius-sm);
-  border: 1px solid rgba(56, 189, 248, 0.35);
-  background: rgba(14, 165, 233, 0.14);
-  color: #7dd3fc;
-  font-size: 11px;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transition: background 0.15s, border-color 0.15s;
-}
-
-.quick-frame-btn:hover:not(:disabled) {
-  background: rgba(14, 165, 233, 0.25);
-  border-color: rgba(56, 189, 248, 0.65);
-}
-
-.quick-frame-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.qf-icon {
-  font-size: 12px;
-  line-height: 1;
-}
-
-.quick-frame-options {
-  margin-top: 8px;
-  padding: 8px;
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.compact-input {
-  height: 25px;
-  font-size: 11px;
-}
-
-.sf-scale-select {
-  width: 74px;
-  flex-shrink: 0;
-}
-
-/* Multi-Select Target Format Grid */
+/* Multi-Select Target Format Row */
 .target-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
   margin-top: 7px;
 }
 
 .target-toggle {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  height: 30px;
-  padding: 0 8px;
+  gap: 4px;
+  height: 28px;
+  padding: 0 9px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--bg-input);
   color: var(--text-secondary);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
@@ -1296,11 +1229,11 @@ html, body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   border-radius: 3px;
   border: 1px solid #52525b;
-  font-size: 10px;
+  font-size: 9px;
   color: transparent;
   flex-shrink: 0;
 }
@@ -1339,6 +1272,18 @@ html, body {
   background: #f59e0b;
   border-color: #f59e0b;
   color: #18181b;
+}
+
+.target-toggle.active[data-scene="frame"] {
+  border-color: rgba(56, 189, 248, 0.7);
+  background: rgba(14, 165, 233, 0.16);
+  color: #bae6fd;
+}
+
+.target-toggle.active[data-scene="frame"] .target-check {
+  background: #0ea5e9;
+  border-color: #0ea5e9;
+  color: #ffffff;
 }
 
 .edit-tabs-list {

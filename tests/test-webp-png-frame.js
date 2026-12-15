@@ -41,7 +41,8 @@ async function main() {
   {
     assert.deepStrictEqual(configMod.normalizeSelectedScenes(null, 'both'), ['h5', 'krn']);
     assert.deepStrictEqual(configMod.normalizeSelectedScenes(null, 'krn'), ['krn']);
-    assert.deepStrictEqual(configMod.normalizeSelectedScenes(['pngseq', 'webp', 'h5']), ['h5', 'webp', 'pngseq']);
+    assert.deepStrictEqual(configMod.normalizeSelectedScenes(['pngseq', 'frame', 'webp', 'h5']), ['h5', 'webp', 'pngseq', 'frame']);
+    assert.deepStrictEqual(configMod.normalizeSelectedScenes(null, 'frame'), ['frame']);
     assert.deepStrictEqual(configMod.normalizeSelectedScenes([]), ['h5']);
 
     const defState = configMod.createDefaultState(presets);
@@ -52,6 +53,34 @@ async function main() {
     assert.strictEqual(defState.sceneConfigs.webp.quality, 75);
     assert.strictEqual(defState.sceneConfigs.webp.targetSizeKB, 500);
     assert.strictEqual(defState.sceneConfigs.pngseq.scaleMultiplier, 1);
+
+    // Local JSON file persistence round-trip (and transient outputPrefix reset)
+    const persistTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ae-settings-test-'));
+    try {
+      const settingsPath = path.join(persistTmp, 'settings.json');
+      const custom = configMod.createDefaultState(presets);
+      custom.selectedScenes = ['h5', 'webp', 'frame'];
+      custom.outputDir = '/tmp/my-exports';
+      custom.outputPrefix = 'one_off_comp_name';
+      custom.sceneConfigs.webp.quality = 62;
+      custom.sceneConfigs.webp.targetSizeEnabled = true;
+      custom.sceneConfigs.webp.targetSizeKB = 300;
+      custom.sceneConfigs.pngseq.scaleMultiplier = 0.5;
+
+      configMod.saveState(custom, { settingsFilePath: settingsPath });
+      assert.ok(fs.existsSync(settingsPath), 'settings.json should be written to disk');
+
+      const reloaded = configMod.loadSavedState(presets, { settingsFilePath: settingsPath });
+      assert.deepStrictEqual(reloaded.selectedScenes, ['h5', 'webp', 'frame']);
+      assert.strictEqual(reloaded.outputDir, '/tmp/my-exports');
+      assert.strictEqual(reloaded.outputPrefix, '', 'outputPrefix should reset to empty on reload');
+      assert.strictEqual(reloaded.sceneConfigs.webp.quality, 62);
+      assert.strictEqual(reloaded.sceneConfigs.webp.targetSizeEnabled, true);
+      assert.strictEqual(reloaded.sceneConfigs.webp.targetSizeKB, 300);
+      assert.strictEqual(reloaded.sceneConfigs.pngseq.scaleMultiplier, 0.5);
+    } finally {
+      fs.rmSync(persistTmp, { recursive: true, force: true });
+    }
   }
 
   // ---- 2. Builder Unit Tests (Scale, FPS Cap, WebP, PNG Extract, img2webp) ----
@@ -403,11 +432,63 @@ async function main() {
       assert.strictEqual(stage2Res.targetSizeControl.met, true, `Expected stage2 <= ${stage2TargetKB}KB, got ${stage2Res.fileSize}B`);
       console.log(`✅ E2E WebP Target Size Stage 2 Fallback verified: target ≤${stage2TargetKB}KB -> actual ${(stage2Res.fileSize / 1024).toFixed(1)}KB (scale=${stage2Res.targetSizeControl.finalScaleFactor}x, fps=${stage2Res.fps}, Q=${stage2Res.quality})`);
 
-      // 4E. Multi-Format runExportPipeline (H5 + WebP + PNG Sequence) reusing ONE AE render!
+      // 4E. Frame-only runExportPipeline (0 video renders, 0 FFmpeg needed!)
+      let frameOnlyRenderCalls = 0;
+      let frameOnlyCaptureCalls = 0;
+      const frameOnlyDir = path.join(workDir, 'frame_only_out');
+      const frameOnlyState = configMod.createDefaultState(presets);
+      frameOnlyState.selectedScenes = ['frame'];
+      frameOnlyState.outputPrefix = 'cover_only';
+      frameOnlyState.outputDir = frameOnlyDir;
+
+      const frameOnlyRes = await exporter.runExportPipeline({
+        comps: [{
+          id: 1,
+          name: 'Original_Comp',
+          width: 360,
+          height: 360,
+          frameRate: 24,
+          duration: 1.0,
+          currentFrame: 12,
+          workAreaStart: 0,
+          workAreaDuration: 1.0,
+          hasAudio: false
+        }],
+        projectPath: '',
+        state: frameOnlyState,
+        presets,
+        ffmpegPath: '',
+        renderCompInAE: async () => {
+          frameOnlyRenderCalls++;
+          return { ok: true };
+        },
+        captureFrameInAE: async (opts) => {
+          frameOnlyCaptureCalls++;
+          fs.copyFileSync(sampleFramePng, opts.outputPath);
+          return {
+            ok: true,
+            strategy: 'saveFrameToPng',
+            outputPath: opts.outputPath,
+            width: 360,
+            height: 360,
+            frameIndex: 12
+          };
+        }
+      });
+
+      assert.strictEqual(frameOnlyRenderCalls, 0, 'Frame-only export must NOT invoke full AE render queue');
+      assert.strictEqual(frameOnlyCaptureCalls, 1);
+      assert.strictEqual(frameOnlyRes.results.length, 1);
+      assert.strictEqual(frameOnlyRes.results[0].fileName, 'cover_only_f00012.png');
+      assert.strictEqual(assertValidPngFile(path.join(frameOnlyDir, 'cover_only_f00012.png')).width, 360);
+      console.log('✅ E2E Frame-Only Pipeline (0 render queue calls, 0 FFmpeg required) verified!');
+
+      // 4F. Multi-Format runExportPipeline (H5 + WebP + PNG Sequence + Current Frame) reusing ONE AE render!
       let aeRenderCalls = 0;
+      let aeFrameCalls = 0;
       const multiOutDir = path.join(workDir, 'multi_out');
       const multiState = configMod.createDefaultState(presets);
-      multiState.selectedScenes = ['h5', 'webp', 'pngseq'];
+      multiState.selectedScenes = ['h5', 'webp', 'pngseq', 'frame'];
       multiState.outputPrefix = 'promo_v2';
       multiState.outputDir = multiOutDir;
       multiState.sceneConfigs.webp.fpsMode = '12';
@@ -423,6 +504,7 @@ async function main() {
           height: 360,
           frameRate: 24,
           duration: 1.0,
+          currentFrame: 12,
           workAreaStart: 0,
           workAreaDuration: 1.0,
           hasAudio: false
@@ -435,6 +517,18 @@ async function main() {
           hasLibwebp: ff.hasLibwebp,
           img2webpPath: ff.img2webpPath,
           cwebpPath: ff.cwebpPath
+        },
+        captureFrameInAE: async (opts) => {
+          aeFrameCalls++;
+          fs.copyFileSync(sampleFramePng, opts.outputPath);
+          return {
+            ok: true,
+            strategy: 'saveFrameToPng',
+            outputPath: opts.outputPath,
+            width: 360,
+            height: 360,
+            frameIndex: 12
+          };
         },
         renderCompInAE: async (opts) => {
           aeRenderCalls++;
@@ -456,14 +550,17 @@ async function main() {
       });
 
       assert.strictEqual(aeRenderCalls, 1, 'Multi-format pipeline must render in AE exactly ONCE!');
-      assert.strictEqual(pipeRes.results.length, 3);
-      assert.strictEqual(pipeRes.results[0].fileName, 'promo_v2_h5.mp4');
-      assert.strictEqual(pipeRes.results[1].fileName, 'promo_v2.webp');
-      assert.strictEqual(pipeRes.results[2].fileName, 'promo_v2_png/');
+      assert.strictEqual(aeFrameCalls, 1, 'Multi-format pipeline with frame must capture current frame once!');
+      assert.strictEqual(pipeRes.results.length, 4);
+      assert.strictEqual(pipeRes.results[0].fileName, 'promo_v2_f00012.png');
+      assert.strictEqual(pipeRes.results[1].fileName, 'promo_v2_h5.mp4');
+      assert.strictEqual(pipeRes.results[2].fileName, 'promo_v2.webp');
+      assert.strictEqual(pipeRes.results[3].fileName, 'promo_v2_png/');
+      assertValidPngFile(path.join(multiOutDir, 'promo_v2_f00012.png'));
       assert.ok(fs.existsSync(path.join(multiOutDir, 'promo_v2_h5.mp4')));
       assertValidWebpFile(path.join(multiOutDir, 'promo_v2.webp'));
       assertValidPngFile(path.join(multiOutDir, 'promo_v2_png', 'promo_v2_00000.png'));
-      console.log('✅ E2E Multi-Format Pipeline (H5 + WebP + PNG Seq in 1 AE render) verified!');
+      console.log('✅ E2E Multi-Format Pipeline (H5 + WebP + PNG Seq + Current Frame in 1 AE render) verified!');
     }
   } finally {
     fs.rmSync(workDir, { recursive: true, force: true });

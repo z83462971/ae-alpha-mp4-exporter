@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<ExtensionManifest Version="7.0" ExtensionBundleId="com.alpha.mp4exporter" ExtensionBundleVersion="1.3.0" ExtensionBundleName="Alpha MP4 Exporter" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<ExtensionManifest Version="7.0" ExtensionBundleId="com.alpha.mp4exporter" ExtensionBundleVersion="1.3.1" ExtensionBundleName="Alpha MP4 Exporter" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <ExtensionList>
-    <Extension Id="com.alpha.mp4exporter.panel" Version="1.3.0" />
+    <Extension Id="com.alpha.mp4exporter.panel" Version="1.3.1" />
   </ExtensionList>
   <ExecutionEnvironment>
     <HostList>

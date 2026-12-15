@@ -140,6 +140,13 @@
         "customWidth": "",
         "customHeight": ""
       }
+    },
+    "frame": {
+      "id": "frame",
+      "name": "导出当前帧",
+      "fileSuffix": "",
+      "summary": "按全分辨率秒出当前时间指针帧（CTI）1x 原尺寸无损透明 PNG，零额外配置，可与其他格式同批导出",
+      "defaults": {}
     }
   }
 }

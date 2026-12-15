@@ -49,7 +49,7 @@
 
     <!-- Scrollable Main Body -->
     <main class="app-body">
-      <!-- Target Comp Card + Quick Single-Frame Capture Bar -->
+      <!-- Target Comp Card -->
       <section class="card comp-card">
         <div class="card-row space-between">
           <span class="section-label">目标合成</span>
@@ -61,46 +61,6 @@
         <div id="compSummary" class="comp-summary">
           <div class="comp-name" id="compNameText">正在读取 AE 合成...</div>
           <div class="comp-meta" id="compMetaText">--</div>
-        </div>
-
-        <!-- Always-available Quick Single-Frame Export Bar -->
-        <div class="quick-frame-bar">
-          <button type="button" id="btnQuickSingleFrame" class="quick-frame-btn" title="立即按全分辨率导出透明单帧，不打断当前多格式配置">
-            <span class="qf-icon">⌖</span>
-            <span id="quickFrameBtnLabel">快捷导出当前帧</span>
-          </button>
-          <button type="button" id="btnToggleQuickFrameOpts" class="secondary-btn compact-btn" aria-expanded="false">
-            选帧/格式 ▾
-          </button>
-        </div>
-
-        <div id="quickFrameOptions" class="quick-frame-options hidden">
-          <div class="field-row">
-            <label class="sub-label">目标帧位</label>
-            <div class="field-control inline-group">
-              <select id="selectSfMode" class="input-select compact-input">
-                <option value="current">当前指针帧 (CTI)</option>
-                <option value="first">首帧</option>
-                <option value="last">尾帧</option>
-                <option value="custom">指定帧号</option>
-              </select>
-              <input id="inputSfCustomFrame" type="number" min="0" step="1" class="input-number compact-input hidden" placeholder="帧号" />
-            </div>
-          </div>
-          <div class="field-row">
-            <label class="sub-label">格式与缩放</label>
-            <div class="field-control inline-group">
-              <select id="selectSfFormat" class="input-select compact-input">
-                <option value="png">透明 PNG</option>
-                <option value="webp">静态 WebP</option>
-              </select>
-              <select id="selectSfScale" class="input-select compact-input sf-scale-select">
-                <option value="1">1x</option>
-                <option value="0.75">0.75x</option>
-                <option value="0.5">0.5x</option>
-              </select>
-            </div>
-          </div>
         </div>
       </section>
 
@@ -126,6 +86,10 @@
           <button type="button" class="target-toggle" data-scene="pngseq">
             <span class="target-check">✓</span>
             <span>PNG 序列</span>
+          </button>
+          <button type="button" class="target-toggle" data-scene="frame">
+            <span class="target-check">✓</span>
+            <span id="frameToggleLabel">导出当前帧</span>
           </button>
         </div>
         <div id="dualEditTabs" class="dual-tabs hidden">
@@ -428,11 +392,11 @@
           </div>
         </div>
 
-        <div class="divider"></div>
+        <div id="formDivider" class="divider"></div>
 
         <!-- ====== Shared Global Controls ====== -->
         <!-- Time Span -->
-        <div class="field-row">
+        <div id="timeSpanRow" class="field-row">
           <label class="field-label">导出范围</label>
           <div class="field-control">
             <div class="segmented-control compact" id="timeSpanGroup">
