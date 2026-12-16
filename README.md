@@ -1,13 +1,13 @@
-# AE Alpha MP4 Exporter (H5 / KRN)
+# AE Alpha 动效导出器 (MP4 / WebP / PNG)
 
 <p align="center">
-  <img src="./docs/images/demo-ui-showcase.svg" alt="AE Alpha MP4 Exporter UI Showcase" width="100%" />
+  <img src="./docs/images/demo-ui-showcase.svg" alt="AE Alpha 动效导出器 UI Showcase" width="100%" />
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/After%20Effects-CC%202019--2025%2B-9999FF?style=flat-square" alt="After Effects" />
   <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows-3b82f6?style=flat-square" alt="Platform" />
-  <img src="https://img.shields.io/badge/Scenes-H5%20%26%20KRN%20(VAP)-8b5cf6?style=flat-square" alt="Scenes" />
+  <img src="https://img.shields.io/badge/Formats-MP4%20(VAP)%20%7C%20WebP%20%7C%20PNG-10b981?style=flat-square" alt="Formats" />
   <img src="https://img.shields.io/badge/Version-v1.3.2-22c55e?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/License-MIT-f59e0b?style=flat-square" alt="License" />
 </p>

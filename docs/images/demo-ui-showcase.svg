@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" width="1200" height="660">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 680" width="1200" height="680">
   <defs>
     <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#141923"/>
@@ -7,7 +7,8 @@
     </linearGradient>
     <linearGradient id="titleGrad" x1="0%" y1="0%" x2="100%" y2="0%">
       <stop offset="0%" stop-color="#f8fafc"/>
-      <stop offset="55%" stop-color="#93c5fd"/>
+      <stop offset="45%" stop-color="#93c5fd"/>
+      <stop offset="78%" stop-color="#6ee7b7"/>
       <stop offset="100%" stop-color="#c4b5fd"/>
     </linearGradient>
     <linearGradient id="btnBlue" x1="0%" y1="0%" x2="100%" y2="0%">
@@ -15,8 +16,8 @@
       <stop offset="100%" stop-color="#2563eb"/>
     </linearGradient>
     <linearGradient id="progGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#3b82f6"/>
-      <stop offset="100%" stop-color="#8b5cf6"/>
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#3b82f6"/>
     </linearGradient>
     <radialGradient id="gemGlow" cx="50%" cy="50%" r="50%">
       <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.72"/>
@@ -44,28 +45,28 @@
   </defs>
 
   <!-- Canvas Backdrop -->
-  <rect width="1200" height="660" rx="16" fill="url(#bgGrad)"/>
+  <rect width="1200" height="680" rx="16" fill="url(#bgGrad)"/>
 
   <!-- Header -->
-  <text x="600" y="44" text-anchor="middle" class="sans" font-size="24" font-weight="700" fill="url(#titleGrad)">AE Alpha MP4 Exporter (H5 / KRN)</text>
-  <text x="600" y="68" text-anchor="middle" class="sans" font-size="13" fill="#94a3b8">After Effects 一键导出透明通道 MP4 · 直通 Alpha 零黑边 · 双端复用渲染 · VAP vapc 注入 · 内置 WebGL 预览</text>
+  <text x="600" y="42" text-anchor="middle" class="sans" font-size="24" font-weight="700" fill="url(#titleGrad)">AE Alpha 动效导出器 (MP4 / WebP / PNG)</text>
+  <text x="600" y="66" text-anchor="middle" class="sans" font-size="12.5" fill="#94a3b8">H5 / KRN 透明 MP4 (VAP) · 透明 WebP 动图 (智能控体积) · 无损 PNG 序列 · 零配置导出当前帧 · 多格式单次渲染复用</text>
 
-  <!-- ==================== PANEL 1: MAIN PANEL ==================== -->
-  <g transform="translate(36, 94)" filter="url(#cardShadow)">
-    <rect width="356" height="516" rx="10" fill="#1c1c1e" stroke="#3a3a3f" stroke-width="1"/>
+  <!-- ==================== PANEL 1: MAIN MULTI-FORMAT PANEL ==================== -->
+  <g transform="translate(36, 92)" filter="url(#cardShadow)">
+    <rect width="356" height="538" rx="10" fill="#1c1c1e" stroke="#3a3a3f" stroke-width="1"/>
     <!-- Titlebar -->
     <rect width="356" height="28" rx="10" fill="#141416"/>
     <rect y="16" width="356" height="12" fill="#141416"/>
     <circle cx="16" cy="14" r="4.5" fill="#ef4444"/>
     <circle cx="30" cy="14" r="4.5" fill="#f59e0b"/>
     <circle cx="44" cy="14" r="4.5" fill="#22c55e"/>
-    <text x="60" y="18" class="sans" font-size="10.5" fill="#d4d4d8">Alpha MP4 导出器 (H5/KRN)</text>
+    <text x="60" y="18" class="sans" font-size="10.5" fill="#d4d4d8">Alpha 动效导出器 (MP4/WebP/PNG)</text>
     <line x1="0" y1="28" x2="356" y2="28" stroke="#2c2c30" stroke-width="1"/>
 
     <!-- App Header -->
     <rect y="28" width="356" height="36" fill="#171719"/>
     <circle cx="18" cy="46" r="4.5" fill="#60a5fa"/>
-    <text x="30" y="50" class="sans" font-size="12" font-weight="600" fill="#f2f2f7">Alpha MP4 导出器</text>
+    <text x="30" y="50" class="sans" font-size="12" font-weight="600" fill="#f2f2f7">Alpha 动效导出器</text>
     <rect x="234" y="36" width="84" height="20" rx="10" fill="rgba(34,197,94,0.16)" stroke="rgba(34,197,94,0.4)"/>
     <circle cx="245" cy="46" r="3" fill="#22c55e"/>
     <text x="253" y="50" class="sans" font-size="10" fill="#86efac">FFmpeg (本机)</text>
@@ -73,189 +74,250 @@
     <text x="335" y="50" text-anchor="middle" class="sans" font-size="11" fill="#f2f2f7">↻</text>
     <line x1="0" y1="64" x2="356" y2="64" stroke="#3a3a3f" stroke-width="1"/>
 
-    <!-- Comp Card -->
-    <rect x="12" y="74" width="332" height="58" rx="8" fill="#262629" stroke="#3a3a3f"/>
-    <text x="22" y="92" class="sans" font-size="10.5" font-weight="600" fill="#a1a1aa">目标合成</text>
-    <rect x="210" y="80" width="124" height="18" rx="4" fill="#19191b" stroke="#3a3a3f"/>
-    <rect x="212" y="82" width="54" height="14" rx="3" fill="#3b82f6"/>
-    <text x="239" y="92" text-anchor="middle" class="sans" font-size="9.5" fill="#fff">当前合成</text>
-    <text x="300" y="92" text-anchor="middle" class="sans" font-size="9.5" fill="#a1a1aa">批量已选(3)</text>
-    <text x="22" y="110" class="sans" font-size="12" font-weight="600" fill="#f2f2f7">Gift_Rocket_Effect_750</text>
-    <text x="22" y="124" class="sans" font-size="10" fill="#a1a1aa">750×750 · 30 fps · 时长 3.20s · 含音频</text>
+    <!-- Merged Inline Comp Bar + Multi-Select Targets Card -->
+    <rect x="12" y="74" width="332" height="128" rx="8" fill="#262629" stroke="#3a3a3f"/>
+    <!-- Weakened Inline Comp Info Bar -->
+    <text x="22" y="92" class="sans" font-size="10" fill="#71717a">合成</text>
+    <text x="48" y="92" class="sans" font-size="11" font-weight="600" fill="#a1a1aa">Gift_Rocket_750</text>
+    <text x="148" y="92" class="sans" font-size="9.5" fill="#71717a">750×750 · 30fps · 3.20s · f15</text>
+    <line x1="22" y1="101" x2="334" y2="101" stroke="rgba(255,255,255,0.07)"/>
 
-    <!-- Scene Card -->
-    <rect x="12" y="140" width="332" height="74" rx="8" fill="#262629" stroke="#3a3a3f"/>
-    <text x="22" y="158" class="sans" font-size="10.5" font-weight="600" fill="#a1a1aa">目标场景</text>
-    <rect x="172" y="145" width="162" height="18" rx="9" fill="rgba(59,130,246,0.16)"/>
-    <text x="253" y="157" text-anchor="middle" class="mono" font-size="9.5" fill="#93c5fd">显示 750×750 → 1500×750</text>
-    <rect x="22" y="168" width="312" height="24" rx="5" fill="#19191b" stroke="#3a3a3f"/>
-    <rect x="24" y="170" width="102" height="20" rx="4" fill="#3b82f6"/>
-    <text x="75" y="184" text-anchor="middle" class="sans" font-size="10.5" font-weight="600" fill="#fff">H5 场景</text>
-    <text x="178" y="184" text-anchor="middle" class="sans" font-size="10.5" fill="#a1a1aa">KRN 场景</text>
-    <text x="282" y="184" text-anchor="middle" class="sans" font-size="10.5" fill="#a1a1aa">H5 + KRN 双端</text>
-    <text x="22" y="206" class="sans" font-size="9.5" fill="#71717a">Web / WebView 高兼容：H.264 + 左RGB右Alpha + 纯MP4</text>
+    <!-- Multi-Select Row Header -->
+    <text x="22" y="118" class="sans" font-size="10.5" font-weight="600" fill="#a1a1aa">导出目标（可多选）</text>
+    <rect x="180" y="106" width="154" height="16" rx="8" fill="rgba(59,130,246,0.16)"/>
+    <text x="257" y="117" text-anchor="middle" class="mono" font-size="9" fill="#93c5fd">显示 750×750 → 1500×750</text>
 
-    <!-- Core Controls Card -->
-    <rect x="12" y="222" width="332" height="152" rx="8" fill="#262629" stroke="#3a3a3f"/>
-    <text x="22" y="244" class="sans" font-size="11" fill="#f2f2f7">帧率 (FPS)</text>
-    <rect x="164" y="229" width="170" height="22" rx="5" fill="#19191b" stroke="#3a3a3f"/>
-    <text x="174" y="244" class="sans" font-size="10.5" fill="#f2f2f7">跟随合成 (30 fps)</text>
-    <text x="322" y="244" class="sans" font-size="10" fill="#a1a1aa">▾</text>
+    <!-- 5 Compact Single-Row Multi-Select Toggles -->
+    <!-- H5 (Active Blue) -->
+    <rect x="22" y="128" width="62" height="24" rx="5" fill="rgba(59,130,246,0.18)" stroke="#3b82f6"/>
+    <rect x="27" y="135" width="10" height="10" rx="2" fill="#3b82f6"/>
+    <text x="32" y="143" text-anchor="middle" class="sans" font-size="8" font-weight="700" fill="#fff">✓</text>
+    <text x="41" y="144" class="sans" font-size="9.5" font-weight="600" fill="#dbeafe">H5 MP4</text>
 
-    <text x="22" y="274" class="sans" font-size="11" fill="#f2f2f7">编码类型</text>
-    <rect x="164" y="259" width="170" height="22" rx="5" fill="#19191b" stroke="#3a3a3f"/>
-    <rect x="166" y="261" width="84" height="18" rx="4" fill="#3b82f6"/>
-    <text x="208" y="273" text-anchor="middle" class="sans" font-size="10" font-weight="600" fill="#fff">H.264 (AVC)</text>
-    <text x="292" y="273" text-anchor="middle" class="sans" font-size="10" fill="#a1a1aa">H.265 (HEVC)</text>
+    <!-- KRN (Unchecked) -->
+    <rect x="88" y="128" width="50" height="24" rx="5" fill="#19191b" stroke="#3a3a3f"/>
+    <rect x="93" y="135" width="10" height="10" rx="2" fill="none" stroke="#52525b"/>
+    <text x="107" y="144" class="sans" font-size="9.5" fill="#a1a1aa">KRN</text>
 
-    <text x="22" y="302" class="sans" font-size="11" fill="#f2f2f7">压缩率 / 画质</text>
-    <text x="334" y="302" text-anchor="end" class="mono" font-size="10.5" fill="#93c5fd">CRF 23</text>
-    <rect x="22" y="310" width="312" height="22" rx="5" fill="#19191b" stroke="#3a3a3f"/>
-    <rect x="126" y="312" width="104" height="18" rx="4" fill="#3b82f6"/>
-    <text x="74" y="324" text-anchor="middle" class="sans" font-size="10" fill="#a1a1aa">高画质</text>
-    <text x="178" y="324" text-anchor="middle" class="sans" font-size="10" font-weight="600" fill="#fff">均衡推荐</text>
-    <text x="282" y="324" text-anchor="middle" class="sans" font-size="10" fill="#a1a1aa">高压缩</text>
+    <!-- WebP (Active Emerald) -->
+    <rect x="142" y="128" width="58" height="24" rx="5" fill="rgba(16,185,129,0.18)" stroke="#10b981"/>
+    <rect x="147" y="135" width="10" height="10" rx="2" fill="#10b981"/>
+    <text x="152" y="143" text-anchor="middle" class="sans" font-size="8" font-weight="700" fill="#fff">✓</text>
+    <text x="161" y="144" class="sans" font-size="9.5" font-weight="600" fill="#a7f3d0">WebP</text>
+
+    <!-- PNG Seq (Unchecked) -->
+    <rect x="204" y="128" width="64" height="24" rx="5" fill="#19191b" stroke="#3a3a3f"/>
+    <rect x="209" y="135" width="10" height="10" rx="2" fill="none" stroke="#52525b"/>
+    <text x="223" y="144" class="sans" font-size="9.5" fill="#a1a1aa">PNG序列</text>
+
+    <!-- Current Frame (Active Sky) -->
+    <rect x="272" y="128" width="62" height="24" rx="5" fill="rgba(14,165,233,0.18)" stroke="#0ea5e9"/>
+    <rect x="277" y="135" width="10" height="10" rx="2" fill="#0ea5e9"/>
+    <text x="282" y="143" text-anchor="middle" class="sans" font-size="8" font-weight="700" fill="#fff">✓</text>
+    <text x="291" y="144" class="sans" font-size="9.5" font-weight="600" fill="#bae6fd">当前帧</text>
+
+    <!-- Active Edit Tabs (Only Configurable Formats) -->
+    <line x1="22" y1="160" x2="334" y2="160" stroke="#3a3a3f" stroke-dasharray="3 3"/>
+    <text x="22" y="177" class="sans" font-size="10" fill="#a1a1aa">编辑参数：</text>
+    <rect x="76" y="165" width="58" height="18" rx="9" fill="rgba(59,130,246,0.18)" stroke="#3b82f6"/>
+    <text x="105" y="177" text-anchor="middle" class="sans" font-size="9.5" font-weight="600" fill="#93c5fd">H5 MP4</text>
+    <rect x="140" y="165" width="64" height="18" rx="9" fill="#19191b" stroke="#3a3a3f"/>
+    <text x="172" y="177" text-anchor="middle" class="sans" font-size="9.5" fill="#a1a1aa">WebP 动图</text>
+    <text x="22" y="195" class="sans" font-size="9" fill="#71717a">多格式并行：复用单次 AE 渲染连续产出已选 3 项</text>
+
+    <!-- Core Controls Card (H5 + Shared Global Prefix & Dir) -->
+    <rect x="12" y="210" width="332" height="266" rx="8" fill="#262629" stroke="#3a3a3f"/>
+    <text x="22" y="232" class="sans" font-size="11" fill="#f2f2f7">帧率 (FPS)</text>
+    <rect x="164" y="217" width="170" height="22" rx="5" fill="#19191b" stroke="#3a3a3f"/>
+    <text x="174" y="232" class="sans" font-size="10.5" fill="#f2f2f7">跟随合成 (30 fps)</text>
+    <text x="322" y="232" class="sans" font-size="10" fill="#a1a1aa">▾</text>
+
+    <text x="22" y="260" class="sans" font-size="11" fill="#f2f2f7">编码类型</text>
+    <rect x="164" y="245" width="170" height="22" rx="5" fill="#19191b" stroke="#3a3a3f"/>
+    <rect x="166" y="247" width="84" height="18" rx="4" fill="#3b82f6"/>
+    <text x="208" y="259" text-anchor="middle" class="sans" font-size="10" font-weight="600" fill="#fff">H.264 (AVC)</text>
+    <text x="292" y="259" text-anchor="middle" class="sans" font-size="10" fill="#a1a1aa">H.265 (HEVC)</text>
+
+    <text x="22" y="286" class="sans" font-size="11" fill="#f2f2f7">压缩率 / 画质</text>
+    <text x="334" y="286" text-anchor="end" class="mono" font-size="10.5" fill="#93c5fd">CRF 23</text>
+    <rect x="22" y="294" width="312" height="22" rx="5" fill="#19191b" stroke="#3a3a3f"/>
+    <rect x="126" y="296" width="104" height="18" rx="4" fill="#3b82f6"/>
+    <text x="74" y="308" text-anchor="middle" class="sans" font-size="10" fill="#a1a1aa">高画质</text>
+    <text x="178" y="308" text-anchor="middle" class="sans" font-size="10" font-weight="600" fill="#fff">均衡推荐</text>
+    <text x="282" y="308" text-anchor="middle" class="sans" font-size="10" fill="#a1a1aa">高压缩</text>
 
     <!-- Slider -->
-    <text x="22" y="350" class="sans" font-size="9.5" fill="#71717a">画质高</text>
-    <rect x="60" y="344" width="236" height="4" rx="2" fill="#3f3f46"/>
-    <rect x="60" y="344" width="110" height="4" rx="2" fill="#3b82f6"/>
-    <circle cx="170" cy="346" r="6" fill="#60a5fa" stroke="#fff" stroke-width="1.5"/>
-    <text x="334" y="350" text-anchor="end" class="sans" font-size="9.5" fill="#71717a">体积小</text>
+    <text x="22" y="332" class="sans" font-size="9.5" fill="#71717a">画质高</text>
+    <rect x="60" y="326" width="236" height="4" rx="2" fill="#3f3f46"/>
+    <rect x="60" y="326" width="110" height="4" rx="2" fill="#3b82f6"/>
+    <circle cx="170" cy="328" r="5.5" fill="#60a5fa" stroke="#fff" stroke-width="1.5"/>
+    <text x="334" y="332" text-anchor="end" class="sans" font-size="9.5" fill="#71717a">体积小</text>
 
-    <!-- Result Card -->
-    <rect x="12" y="382" width="332" height="74" rx="8" fill="#262629" stroke="#3a3a3f"/>
-    <text x="22" y="399" class="sans" font-size="10.5" font-weight="600" fill="#f2f2f7">Gift_Rocket_Effect_750_h5.mp4</text>
-    <rect x="304" y="388" width="28" height="15" rx="4" fill="rgba(59,130,246,0.22)"/>
-    <text x="318" y="399" text-anchor="middle" class="mono" font-size="9" font-weight="700" fill="#93c5fd">H5</text>
-    <text x="22" y="416" class="sans" font-size="10" fill="#a1a1aa">486.2 KB · 1500×750 · H264 · 30 fps · 1.8s</text>
-    <rect x="22" y="425" width="64" height="22" rx="4" fill="#303034" stroke="#3a3a3f"/>
-    <text x="54" y="439" text-anchor="middle" class="sans" font-size="10" fill="#f2f2f7">透明预览</text>
-    <rect x="92" y="425" width="64" height="22" rx="4" fill="#303034" stroke="#3a3a3f"/>
-    <text x="124" y="439" text-anchor="middle" class="sans" font-size="10" fill="#f2f2f7">定位文件</text>
-    <rect x="162" y="425" width="64" height="22" rx="4" fill="#303034" stroke="#3a3a3f"/>
-    <text x="194" y="439" text-anchor="middle" class="sans" font-size="10" fill="#f2f2f7">复制路径</text>
+    <line x1="22" y1="344" x2="334" y2="344" stroke="#3a3a3f"/>
+
+    <!-- Global Output Prefix -->
+    <text x="22" y="362" class="sans" font-size="11" fill="#f2f2f7">输出文件名前缀</text>
+    <text x="334" y="362" text-anchor="end" class="sans" font-size="10" fill="#60a5fa">留空取合成名</text>
+    <rect x="22" y="369" width="312" height="24" rx="5" fill="#19191b" stroke="#3b82f6"/>
+    <text x="30" y="385" class="mono" font-size="10.5" fill="#f2f2f7">rocket</text>
+    <text x="22" y="406" class="sans" font-size="9" fill="#71717a">示例：rocket_h5.mp4 · rocket.webp · rocket_f00015.png</text>
+
+    <!-- Output Directory -->
+    <text x="22" y="426" class="sans" font-size="11" fill="#f2f2f7">输出目录</text>
+    <text x="334" y="426" text-anchor="end" class="sans" font-size="10" fill="#60a5fa">恢复默认</text>
+    <rect x="22" y="433" width="260" height="24" rx="5" fill="#19191b" stroke="#3a3a3f"/>
+    <text x="30" y="449" class="mono" font-size="10" fill="#a1a1aa">~/Downloads/exports</text>
+    <rect x="288" y="433" width="46" height="24" rx="5" fill="#303034" stroke="#3a3a3f"/>
+    <text x="311" y="449" text-anchor="middle" class="sans" font-size="10.5" fill="#f2f2f7">浏览</text>
 
     <!-- Footer Button -->
-    <rect y="464" width="356" height="52" rx="10" fill="#171719"/>
-    <line x1="0" y1="464" x2="356" y2="464" stroke="#3a3a3f"/>
-    <rect x="12" y="474" width="332" height="32" rx="6" fill="url(#btnBlue)"/>
-    <text x="178" y="494" text-anchor="middle" class="sans" font-size="12" font-weight="600" fill="#fff">一键导出透明 MP4</text>
+    <rect y="486" width="356" height="52" rx="10" fill="#171719"/>
+    <line x1="0" y1="486" x2="356" y2="486" stroke="#3a3a3f"/>
+    <rect x="12" y="496" width="332" height="32" rx="6" fill="url(#btnBlue)"/>
+    <text x="178" y="516" text-anchor="middle" class="sans" font-size="11.5" font-weight="600" fill="#fff">一键导出已选 3 项（H5 + WebP + 当前帧）</text>
   </g>
-  <text x="214" y="636" text-anchor="middle" class="sans" font-size="12.5" fill="#cbd5e1">01 · 主面板高频导出与结果卡片</text>
+  <text x="214" y="658" text-anchor="middle" class="sans" font-size="12.5" fill="#cbd5e1">01 · 紧凑单排多选、合并合成栏与全局命名</text>
 
-  <!-- ==================== PANEL 2: DUAL MODE & ADVANCED ==================== -->
-  <g transform="translate(422, 94)" filter="url(#cardShadow)">
-    <rect width="356" height="516" rx="10" fill="#1c1c1e" stroke="#3a3a3f" stroke-width="1"/>
+  <!-- ==================== PANEL 2: WEBP + SMART SIZE CONTROL ==================== -->
+  <g transform="translate(422, 92)" filter="url(#cardShadow)">
+    <rect width="356" height="538" rx="10" fill="#1c1c1e" stroke="#3a3a3f" stroke-width="1"/>
     <rect width="356" height="28" rx="10" fill="#141416"/>
     <rect y="16" width="356" height="12" fill="#141416"/>
     <circle cx="16" cy="14" r="4.5" fill="#ef4444"/>
     <circle cx="30" cy="14" r="4.5" fill="#f59e0b"/>
     <circle cx="44" cy="14" r="4.5" fill="#22c55e"/>
-    <text x="60" y="18" class="sans" font-size="10.5" fill="#d4d4d8">双端配置 &amp; 高级设置</text>
+    <text x="60" y="18" class="sans" font-size="10.5" fill="#d4d4d8">WebP 独立参数 &amp; 智能体积控制</text>
     <line x1="0" y1="28" x2="356" y2="28" stroke="#2c2c30"/>
 
     <rect y="28" width="356" height="36" fill="#171719"/>
-    <circle cx="18" cy="46" r="4.5" fill="#a855f7"/>
-    <text x="30" y="50" class="sans" font-size="12" font-weight="600" fill="#f2f2f7">Alpha MP4 导出器</text>
-    <rect x="234" y="36" width="84" height="20" rx="10" fill="rgba(34,197,94,0.16)" stroke="rgba(34,197,94,0.4)"/>
-    <circle cx="245" cy="46" r="3" fill="#22c55e"/>
-    <text x="253" y="50" class="sans" font-size="10" fill="#86efac">FFmpeg (内置)</text>
+    <circle cx="18" cy="46" r="4.5" fill="#10b981"/>
+    <text x="30" y="50" class="sans" font-size="12" font-weight="600" fill="#f2f2f7">WebP 透明动图配置</text>
+    <rect x="190" y="36" width="154" height="20" rx="10" fill="rgba(16,185,129,0.16)" stroke="rgba(16,185,129,0.4)"/>
+    <text x="267" y="50" text-anchor="middle" class="mono" font-size="9.5" fill="#6ee7b7">375×375 · 15fps · ≤500KB</text>
     <line x1="0" y1="64" x2="356" y2="64" stroke="#3a3a3f"/>
 
-    <!-- Dual Scene Card -->
-    <rect x="12" y="74" width="332" height="92" rx="8" fill="#262629" stroke="#3a3a3f"/>
-    <text x="22" y="92" class="sans" font-size="10.5" font-weight="600" fill="#a1a1aa">目标场景</text>
-    <rect x="172" y="79" width="162" height="18" rx="9" fill="rgba(168,85,247,0.18)"/>
-    <text x="253" y="91" text-anchor="middle" class="mono" font-size="9.5" fill="#d8b4fe">显示 750×750 → 1136×752</text>
-    <rect x="22" y="102" width="312" height="24" rx="5" fill="#19191b" stroke="#3a3a3f"/>
-    <rect x="230" y="104" width="102" height="20" rx="4" fill="#3b82f6"/>
-    <text x="75" y="118" text-anchor="middle" class="sans" font-size="10.5" fill="#a1a1aa">H5 场景</text>
-    <text x="178" y="118" text-anchor="middle" class="sans" font-size="10.5" fill="#a1a1aa">KRN 场景</text>
-    <text x="281" y="118" text-anchor="middle" class="sans" font-size="10.5" font-weight="600" fill="#fff">H5 + KRN 双端</text>
-    <text x="22" y="148" class="sans" font-size="10" fill="#a1a1aa">正在编辑参数：</text>
-    <rect x="100" y="135" width="58" height="20" rx="10" fill="#19191b" stroke="#3a3a3f"/>
-    <text x="129" y="149" text-anchor="middle" class="sans" font-size="10" fill="#a1a1aa">H5 参数</text>
-    <rect x="164" y="135" width="66" height="20" rx="10" fill="rgba(59,130,246,0.18)" stroke="#3b82f6"/>
-    <text x="197" y="149" text-anchor="middle" class="sans" font-size="10" font-weight="600" fill="#93c5fd">KRN 参数</text>
+    <!-- WebP Params Card -->
+    <rect x="12" y="74" width="332" height="398" rx="8" fill="#262629" stroke="#3a3a3f"/>
 
-    <!-- Advanced Settings Card -->
-    <rect x="12" y="174" width="332" height="214" rx="8" fill="#262629" stroke="#3a3a3f"/>
-    <text x="22" y="194" class="sans" font-size="10.5" font-weight="600" fill="#a1a1aa">高级设置（Alpha 布局 / VAP / 码率 / FFmpeg）</text>
-    <text x="334" y="194" text-anchor="end" class="sans" font-size="11" fill="#a1a1aa">▾</text>
-    <line x1="12" y1="204" x2="344" y2="204" stroke="#3a3a3f"/>
+    <!-- FPS -->
+    <text x="22" y="98" class="sans" font-size="11" fill="#f2f2f7">帧率 (FPS)</text>
+    <rect x="164" y="83" width="170" height="22" rx="5" fill="#19191b" stroke="#3a3a3f"/>
+    <text x="174" y="98" class="sans" font-size="10.5" fill="#f2f2f7">15 fps</text>
+    <text x="322" y="98" class="sans" font-size="10" fill="#a1a1aa">▾</text>
 
-    <text x="22" y="226" class="sans" font-size="11" fill="#f2f2f7">Alpha 拼接布局</text>
-    <rect x="150" y="211" width="184" height="22" rx="5" fill="#19191b" stroke="#3a3a3f"/>
-    <text x="158" y="226" class="sans" font-size="10" fill="#f2f2f7">左右拼接（左 RGB / 右 Alpha）</text>
+    <!-- Max Frames -->
+    <rect x="22" y="114" width="14" height="14" rx="3" fill="#3b82f6"/>
+    <text x="29" y="125" text-anchor="middle" class="sans" font-size="10" font-weight="700" fill="#fff">✓</text>
+    <text x="42" y="125" class="sans" font-size="11" fill="#f2f2f7">最大总帧数限制</text>
+    <rect x="264" y="111" width="50" height="21" rx="5" fill="#19191b" stroke="#3a3a3f"/>
+    <text x="289" y="125" text-anchor="middle" class="mono" font-size="10.5" fill="#f2f2f7">60</text>
+    <text x="322" y="125" class="sans" font-size="10.5" fill="#a1a1aa">帧</text>
 
-    <rect x="22" y="244" width="14" height="14" rx="3" fill="#3b82f6"/>
-    <text x="29" y="255" text-anchor="middle" class="sans" font-size="10" font-weight="700" fill="#fff">✓</text>
-    <text x="44" y="255" class="sans" font-size="11" fill="#f2f2f7">Alpha 通道 1/2 缩放</text>
-    <text x="154" y="255" class="sans" font-size="10" fill="#71717a">（KRN/VAP 省体积）</text>
+    <!-- Scale Multiplier -->
+    <text x="22" y="152" class="sans" font-size="11" fill="#f2f2f7">缩放倍数</text>
+    <text x="334" y="152" text-anchor="end" class="mono" font-size="10.5" fill="#6ee7b7">0.5x</text>
+    <rect x="22" y="159" width="312" height="24" rx="5" fill="#19191b" stroke="#3a3a3f"/>
+    <rect x="126" y="161" width="52" height="20" rx="4" fill="#3b82f6"/>
+    <text x="48" y="175" text-anchor="middle" class="sans" font-size="10" fill="#a1a1aa">1x</text>
+    <text x="100" y="175" text-anchor="middle" class="sans" font-size="10" fill="#a1a1aa">0.75x</text>
+    <text x="152" y="175" text-anchor="middle" class="sans" font-size="10" font-weight="600" fill="#fff">0.5x</text>
+    <text x="204" y="175" text-anchor="middle" class="sans" font-size="10" fill="#a1a1aa">0.25x</text>
+    <text x="256" y="175" text-anchor="middle" class="sans" font-size="10" fill="#a1a1aa">倍数</text>
+    <text x="308" y="175" text-anchor="middle" class="sans" font-size="10" fill="#a1a1aa">宽高</text>
 
-    <rect x="22" y="268" width="14" height="14" rx="3" fill="#3b82f6"/>
-    <text x="29" y="279" text-anchor="middle" class="sans" font-size="10" font-weight="700" fill="#fff">✓</text>
-    <text x="44" y="279" class="sans" font-size="11" fill="#f2f2f7">写入 VAP</text>
-    <rect x="98" y="268" width="34" height="15" rx="3" fill="#19191b"/>
-    <text x="115" y="279" text-anchor="middle" class="mono" font-size="10" fill="#c4b5fd">vapc</text>
-    <text x="138" y="279" class="sans" font-size="11" fill="#f2f2f7">元数据 Box</text>
+    <!-- Quality -->
+    <text x="22" y="204" class="sans" font-size="11" fill="#f2f2f7">画质调节</text>
+    <text x="334" y="204" text-anchor="end" class="mono" font-size="10.5" fill="#93c5fd">Q 75</text>
+    <rect x="22" y="211" width="312" height="22" rx="5" fill="#19191b" stroke="#3a3a3f"/>
+    <rect x="126" y="213" width="104" height="18" rx="4" fill="#3b82f6"/>
+    <text x="74" y="225" text-anchor="middle" class="sans" font-size="10" fill="#a1a1aa">高画质 90</text>
+    <text x="178" y="225" text-anchor="middle" class="sans" font-size="10" font-weight="600" fill="#fff">均衡 75</text>
+    <text x="282" y="225" text-anchor="middle" class="sans" font-size="10" fill="#a1a1aa">高压缩 55</text>
 
-    <text x="22" y="307" class="sans" font-size="11" fill="#f2f2f7">像素对齐</text>
-    <rect x="150" y="292" width="184" height="22" rx="5" fill="#19191b" stroke="#3a3a3f"/>
-    <text x="158" y="307" class="sans" font-size="10" fill="#f2f2f7">16px 对齐（端上硬解推荐）</text>
+    <text x="22" y="250" class="sans" font-size="9.5" fill="#71717a">体积小</text>
+    <rect x="60" y="244" width="236" height="4" rx="2" fill="#3f3f46"/>
+    <rect x="60" y="244" width="176" height="4" rx="2" fill="#3b82f6"/>
+    <circle cx="236" cy="246" r="5.5" fill="#60a5fa" stroke="#fff" stroke-width="1.5"/>
+    <text x="334" y="250" text-anchor="end" class="sans" font-size="9.5" fill="#71717a">画质高</text>
 
-    <text x="22" y="337" class="sans" font-size="11" fill="#f2f2f7">码率控制模式</text>
-    <rect x="150" y="322" width="184" height="22" rx="5" fill="#19191b" stroke="#3a3a3f"/>
-    <text x="158" y="337" class="sans" font-size="10" fill="#f2f2f7">CRF 恒定质量（推荐）</text>
+    <!-- Loop -->
+    <text x="22" y="276" class="sans" font-size="11" fill="#f2f2f7">循环次数</text>
+    <rect x="164" y="261" width="170" height="22" rx="5" fill="#19191b" stroke="#3a3a3f"/>
+    <rect x="166" y="263" width="55" height="18" rx="4" fill="#3b82f6"/>
+    <text x="193" y="275" text-anchor="middle" class="sans" font-size="10" font-weight="600" fill="#fff">无限</text>
+    <text x="249" y="275" text-anchor="middle" class="sans" font-size="10" fill="#a1a1aa">1 次</text>
+    <text x="305" y="275" text-anchor="middle" class="sans" font-size="10" fill="#a1a1aa">自定义</text>
 
-    <text x="22" y="367" class="sans" font-size="11" fill="#f2f2f7">编码速度预设</text>
-    <rect x="150" y="352" width="184" height="22" rx="5" fill="#19191b" stroke="#3a3a3f"/>
-    <text x="158" y="367" class="sans" font-size="10" fill="#f2f2f7">medium（均衡推荐）</text>
+    <!-- Smart Target Size Control Box -->
+    <rect x="22" y="294" width="312" height="164" rx="7" fill="#19191b" stroke="rgba(16,185,129,0.45)"/>
+    <rect x="32" y="305" width="14" height="14" rx="3" fill="#10b981"/>
+    <text x="39" y="316" text-anchor="middle" class="sans" font-size="10" font-weight="700" fill="#fff">✓</text>
+    <text x="52" y="316" class="sans" font-size="11" font-weight="600" fill="#f2f2f7">目标体积上限控制</text>
+    <text x="324" y="316" text-anchor="end" class="mono" font-size="10.5" font-weight="600" fill="#6ee7b7">≤ 500 KB</text>
+    <line x1="32" y1="326" x2="324" y2="326" stroke="#3a3a3f" stroke-dasharray="3 3"/>
 
-    <!-- KRN Result Badge -->
-    <rect x="12" y="396" width="332" height="54" rx="8" fill="#262629" stroke="#3a3a3f"/>
-    <text x="22" y="415" class="sans" font-size="10.5" font-weight="600" fill="#f2f2f7">Gift_Rocket_Effect_750_krn.mp4</text>
-    <rect x="262" y="404" width="32" height="15" rx="4" fill="rgba(168,85,247,0.22)"/>
-    <text x="278" y="415" text-anchor="middle" class="mono" font-size="9" font-weight="700" fill="#d8b4fe">KRN</text>
-    <rect x="298" y="404" width="36" height="15" rx="4" fill="rgba(34,197,94,0.2)"/>
-    <text x="316" y="415" text-anchor="middle" class="mono" font-size="9" font-weight="700" fill="#86efac">vapc</text>
-    <text x="22" y="434" class="sans" font-size="10" fill="#a1a1aa">274.5 KB · 1136×752 · H265 (hvc1) · 30 fps · 2.1s</text>
+    <!-- Preset Size Chips -->
+    <rect x="32" y="334" width="68" height="22" rx="4" fill="#262629" stroke="#3a3a3f"/>
+    <text x="66" y="349" text-anchor="middle" class="mono" font-size="10" fill="#a1a1aa">200 KB</text>
+    <rect x="106" y="334" width="68" height="22" rx="4" fill="rgba(16,185,129,0.2)" stroke="#10b981"/>
+    <text x="140" y="349" text-anchor="middle" class="mono" font-size="10" font-weight="600" fill="#6ee7b7">500 KB</text>
+    <rect x="180" y="334" width="68" height="22" rx="4" fill="#262629" stroke="#3a3a3f"/>
+    <text x="214" y="349" text-anchor="middle" class="mono" font-size="10" fill="#a1a1aa">1 MB</text>
+    <rect x="254" y="334" width="70" height="22" rx="4" fill="#262629" stroke="#3a3a3f"/>
+    <text x="289" y="349" text-anchor="middle" class="mono" font-size="10" fill="#a1a1aa">2 MB</text>
+
+    <!-- KB + Min Q -->
+    <text x="32" y="378" class="sans" font-size="10.5" fill="#a1a1aa">上限 (KB)</text>
+    <rect x="94" y="364" width="82" height="22" rx="4" fill="#262629" stroke="#3a3a3f"/>
+    <text x="104" y="379" class="mono" font-size="10.5" fill="#f2f2f7">500</text>
+    <text x="194" y="378" class="sans" font-size="10.5" fill="#a1a1aa">最低 Q</text>
+    <rect x="242" y="364" width="82" height="22" rx="4" fill="#262629" stroke="#3a3a3f"/>
+    <text x="252" y="379" class="mono" font-size="10.5" fill="#f2f2f7">30</text>
+
+    <!-- Fallback Checkbox -->
+    <rect x="32" y="398" width="14" height="14" rx="3" fill="#10b981"/>
+    <text x="39" y="409" text-anchor="middle" class="sans" font-size="10" font-weight="700" fill="#fff">✓</text>
+    <text x="52" y="409" class="sans" font-size="10.5" fill="#f2f2f7">降质仍超标时自动兜底</text>
+    <text x="168" y="409" class="sans" font-size="9.5" fill="#71717a">（先降缩放，再降帧率）</text>
+
+    <!-- Strategy Note -->
+    <rect x="32" y="422" width="292" height="26" rx="4" fill="rgba(16,185,129,0.1)"/>
+    <text x="40" y="438" class="sans" font-size="9.5" fill="#a7f3d0">阶段1: 二分搜索画质 → 阶段2: 85%→50%缩放 → 最低 8fps</text>
 
     <!-- Progress Footer -->
-    <rect y="460" width="356" height="56" rx="10" fill="#171719"/>
-    <line x1="0" y1="460" x2="356" y2="460" stroke="#3a3a3f"/>
-    <rect x="12" y="468" width="76" height="16" rx="4" fill="rgba(59,130,246,0.18)"/>
-    <text x="50" y="480" text-anchor="middle" class="sans" font-size="9.5" font-weight="600" fill="#93c5fd">FFmpeg 转码</text>
-    <text x="344" y="480" text-anchor="end" class="mono" font-size="10.5" fill="#f2f2f7">78%</text>
-    <rect x="12" y="490" width="332" height="6" rx="3" fill="#2e2e33"/>
-    <rect x="12" y="490" width="259" height="6" rx="3" fill="url(#progGrad)"/>
-    <text x="12" y="509" class="sans" font-size="9.5" fill="#a1a1aa">FFmpeg 转码 [KRN 场景] (78% · 第 75 帧)...</text>
+    <rect y="482" width="356" height="56" rx="10" fill="#171719"/>
+    <line x1="0" y1="482" x2="356" y2="482" stroke="#3a3a3f"/>
+    <rect x="12" y="490" width="66" height="16" rx="4" fill="rgba(16,185,129,0.18)"/>
+    <text x="45" y="502" text-anchor="middle" class="sans" font-size="9.5" font-weight="600" fill="#6ee7b7">WebP 编码</text>
+    <text x="344" y="502" text-anchor="end" class="mono" font-size="10.5" fill="#f2f2f7">82%</text>
+    <rect x="12" y="512" width="332" height="6" rx="3" fill="#2e2e33"/>
+    <rect x="12" y="512" width="272" height="6" rx="3" fill="url(#progGrad)"/>
+    <text x="12" y="531" class="sans" font-size="9.5" fill="#a1a1aa">体积二分 #4 (Q=68, 当前最佳 468KB / 500KB)...</text>
   </g>
-  <text x="600" y="636" text-anchor="middle" class="sans" font-size="12.5" fill="#cbd5e1">02 · H5+KRN 双端复用与 VAP 高级设置</text>
+  <text x="600" y="658" text-anchor="middle" class="sans" font-size="12.5" fill="#cbd5e1">02 · WebP 透明动图参数与两阶段智能体积控制</text>
 
-  <!-- ==================== PANEL 3: WEBGL PREVIEW ==================== -->
-  <g transform="translate(808, 94)" filter="url(#cardShadow)">
-    <rect width="356" height="516" rx="10" fill="#1c1c1e" stroke="#3a3a3f" stroke-width="1"/>
+  <!-- ==================== PANEL 3: UNIFIED PREVIEW & MULTI-FORMAT RESULTS ==================== -->
+  <g transform="translate(808, 92)" filter="url(#cardShadow)">
+    <rect width="356" height="538" rx="10" fill="#1c1c1e" stroke="#3a3a3f" stroke-width="1"/>
     <rect width="356" height="28" rx="10" fill="#141416"/>
     <rect y="16" width="356" height="12" fill="#141416"/>
     <circle cx="16" cy="14" r="4.5" fill="#ef4444"/>
     <circle cx="30" cy="14" r="4.5" fill="#f59e0b"/>
     <circle cx="44" cy="14" r="4.5" fill="#22c55e"/>
-    <text x="60" y="18" class="sans" font-size="10.5" fill="#d4d4d8">内置 WebGL 透明预览弹窗</text>
+    <text x="60" y="18" class="sans" font-size="10.5" fill="#d4d4d8">统一透明预览 &amp; 多格式结果</text>
     <line x1="0" y1="28" x2="356" y2="28" stroke="#2c2c30"/>
 
     <!-- Modal Header -->
-    <rect y="28" width="356" height="44" fill="#262629"/>
-    <text x="14" y="47" class="sans" font-size="11.5" font-weight="600" fill="#f2f2f7">Gift_Rocket_Effect_750_h5.mp4</text>
-    <text x="14" y="62" class="sans" font-size="10" fill="#a1a1aa">显示 750×750 · H264 · 30 fps · 486.2 KB</text>
-    <rect x="320" y="38" width="24" height="24" rx="5" fill="#303034" stroke="#3a3a3f"/>
-    <text x="332" y="54" text-anchor="middle" class="sans" font-size="11" fill="#f2f2f7">✕</text>
-    <line x1="0" y1="72" x2="356" y2="72" stroke="#3a3a3f"/>
+    <rect y="28" width="356" height="42" fill="#262629"/>
+    <text x="14" y="46" class="sans" font-size="11.5" font-weight="600" fill="#f2f2f7">rocket.webp</text>
+    <text x="14" y="61" class="sans" font-size="9.5" fill="#a1a1aa">375×375 · WebP (Q=68) · 15 fps · 468.4 KB</text>
+    <rect x="320" y="37" width="24" height="24" rx="5" fill="#303034" stroke="#3a3a3f"/>
+    <text x="332" y="53" text-anchor="middle" class="sans" font-size="11" fill="#f2f2f7">✕</text>
+    <line x1="0" y1="70" x2="356" y2="70" stroke="#3a3a3f"/>
 
     <!-- Checkerboard Stage with Semi-transparent Glowing Gem -->
-    <rect y="72" width="356" height="264" fill="url(#checker)"/>
-    <g transform="translate(58, 84)">
+    <rect y="70" width="356" height="202" fill="url(#checker)"/>
+    <g transform="translate(88, 76) scale(0.75)">
       <circle cx="120" cy="120" r="110" fill="url(#gemGlow)"/>
       <ellipse cx="120" cy="124" rx="86" ry="30" fill="none" stroke="#fde047" stroke-opacity="0.85" stroke-width="4.5" transform="rotate(-18 120 124)"/>
       <polygon points="120,42 174,104 120,188 66,104" fill="url(#gemFace)" opacity="0.94"/>
@@ -268,42 +330,51 @@
     </g>
 
     <!-- Preview Controls -->
-    <rect y="336" width="356" height="44" fill="#262629"/>
-    <line x1="0" y1="336" x2="356" y2="336" stroke="#3a3a3f"/>
-    <rect x="12" y="346" width="48" height="24" rx="5" fill="rgba(59,130,246,0.18)" stroke="#3b82f6"/>
-    <text x="36" y="362" text-anchor="middle" class="sans" font-size="10" font-weight="600" fill="#93c5fd">棋盘格</text>
-    <rect x="64" y="346" width="40" height="24" rx="5" fill="#19191b" stroke="#3a3a3f"/>
-    <text x="84" y="362" text-anchor="middle" class="sans" font-size="10" fill="#a1a1aa">纯黑</text>
-    <rect x="108" y="346" width="40" height="24" rx="5" fill="#19191b" stroke="#3a3a3f"/>
-    <text x="128" y="362" text-anchor="middle" class="sans" font-size="10" fill="#a1a1aa">纯白</text>
-    <rect x="152" y="346" width="56" height="24" rx="5" fill="#19191b" stroke="#3a3a3f"/>
-    <text x="180" y="362" text-anchor="middle" class="sans" font-size="10" fill="#a1a1aa">洋红质检</text>
+    <rect y="272" width="356" height="40" fill="#262629"/>
+    <line x1="0" y1="272" x2="356" y2="272" stroke="#3a3a3f"/>
+    <rect x="12" y="280" width="46" height="23" rx="5" fill="rgba(59,130,246,0.18)" stroke="#3b82f6"/>
+    <text x="35" y="295" text-anchor="middle" class="sans" font-size="9.5" font-weight="600" fill="#93c5fd">棋盘格</text>
+    <rect x="62" y="280" width="38" height="23" rx="5" fill="#19191b" stroke="#3a3a3f"/>
+    <text x="81" y="295" text-anchor="middle" class="sans" font-size="9.5" fill="#a1a1aa">纯黑</text>
+    <rect x="104" y="280" width="38" height="23" rx="5" fill="#19191b" stroke="#3a3a3f"/>
+    <text x="123" y="295" text-anchor="middle" class="sans" font-size="9.5" fill="#a1a1aa">纯白</text>
+    <rect x="146" y="280" width="54" height="23" rx="5" fill="#19191b" stroke="#3a3a3f"/>
+    <text x="173" y="295" text-anchor="middle" class="sans" font-size="9.5" fill="#a1a1aa">洋红质检</text>
+    <rect x="244" y="280" width="42" height="23" rx="5" fill="#303034" stroke="#3a3a3f"/>
+    <text x="265" y="295" text-anchor="middle" class="sans" font-size="9.5" fill="#f2f2f7">重播</text>
+    <rect x="290" y="280" width="54" height="23" rx="5" fill="#303034" stroke="#3a3a3f"/>
+    <text x="317" y="295" text-anchor="middle" class="sans" font-size="9.5" fill="#f2f2f7">定位文件</text>
 
-    <rect x="242" y="346" width="44" height="24" rx="5" fill="#303034" stroke="#3a3a3f"/>
-    <text x="264" y="362" text-anchor="middle" class="sans" font-size="10" fill="#f2f2f7">暂停</text>
-    <rect x="290" y="346" width="54" height="24" rx="5" fill="#303034" stroke="#3a3a3f"/>
-    <text x="317" y="362" text-anchor="middle" class="sans" font-size="10" fill="#f2f2f7">定位文件</text>
+    <!-- Multi-Format Export Results List -->
+    <rect y="312" width="356" height="226" rx="10" fill="#171719"/>
+    <line x1="0" y1="312" x2="356" y2="312" stroke="#3a3a3f"/>
+    <text x="14" y="331" class="sans" font-size="10.5" font-weight="600" fill="#a1a1aa">最近导出结果（支持全格式透明预览）</text>
 
-    <!-- Diagnostics Grid -->
-    <rect y="380" width="356" height="136" rx="10" fill="#171719"/>
-    <line x1="0" y1="380" x2="356" y2="380" stroke="#3a3a3f"/>
-    <text x="14" y="400" class="sans" font-size="10.5" font-weight="600" fill="#a1a1aa">透明通道实时 Shader 校验</text>
+    <!-- Result 1: WebP -->
+    <rect x="12" y="340" width="332" height="58" rx="6" fill="#232327" stroke="#333338"/>
+    <text x="20" y="357" class="sans" font-size="10.5" font-weight="600" fill="#f2f2f7">rocket.webp</text>
+    <rect x="218" y="346" width="36" height="15" rx="4" fill="rgba(16,185,129,0.22)"/>
+    <text x="236" y="357" text-anchor="middle" class="mono" font-size="8.5" font-weight="700" fill="#6ee7b7">WEBP</text>
+    <rect x="258" y="346" width="78" height="15" rx="4" fill="rgba(34,197,94,0.2)"/>
+    <text x="297" y="357" text-anchor="middle" class="sans" font-size="8.5" font-weight="700" fill="#86efac">≤500KB 达标</text>
+    <text x="20" y="373" class="sans" font-size="9.5" fill="#a1a1aa">468.4 KB · 375×375 · Q=68 · 15 fps · 48帧</text>
+    <text x="20" y="390" class="sans" font-size="9" fill="#60a5fa">透明预览    ·    定位文件    ·    复制路径</text>
 
-    <rect x="14" y="410" width="160" height="42" rx="6" fill="#232327" stroke="#333338"/>
-    <text x="22" y="425" class="sans" font-size="9.5" fill="#71717a">RGB 采样区域</text>
-    <text x="22" y="442" class="mono" font-size="11" font-weight="600" fill="#e4e4e7">[0, 0, 750, 750]</text>
+    <!-- Result 2: PNG Sequence -->
+    <rect x="12" y="405" width="332" height="58" rx="6" fill="#232327" stroke="#333338"/>
+    <text x="20" y="422" class="sans" font-size="10.5" font-weight="600" fill="#f2f2f7">rocket_png/</text>
+    <rect x="284" y="411" width="52" height="15" rx="4" fill="rgba(245,158,11,0.22)"/>
+    <text x="310" y="422" text-anchor="middle" class="sans" font-size="8.5" font-weight="700" fill="#fcd34d">PNG序列</text>
+    <text x="20" y="438" class="sans" font-size="9.5" fill="#a1a1aa">共 48 帧 · 总计 1.82 MB · 375×375 · 32-bit RGBA</text>
+    <text x="20" y="455" class="sans" font-size="9" fill="#60a5fa">逐帧预览    ·    打开目录    ·    复制路径</text>
 
-    <rect x="182" y="410" width="160" height="42" rx="6" fill="#232327" stroke="#333338"/>
-    <text x="190" y="425" class="sans" font-size="9.5" fill="#71717a">Alpha 采样区域</text>
-    <text x="190" y="442" class="mono" font-size="11" font-weight="600" fill="#e4e4e7">[750, 0, 750, 750]</text>
-
-    <rect x="14" y="460" width="160" height="42" rx="6" fill="#232327" stroke="#333338"/>
-    <text x="22" y="475" class="sans" font-size="9.5" fill="#71717a">色彩模式</text>
-    <text x="22" y="492" class="sans" font-size="11" font-weight="600" fill="#86efac">Straight (零黑边)</text>
-
-    <rect x="182" y="460" width="160" height="42" rx="6" fill="#232327" stroke="#333338"/>
-    <text x="190" y="475" class="sans" font-size="9.5" fill="#71717a">容器封装</text>
-    <text x="190" y="492" class="mono" font-size="11" font-weight="600" fill="#93c5fd">yuv420p · faststart</text>
+    <!-- Result 3: Single Current Frame -->
+    <rect x="12" y="470" width="332" height="58" rx="6" fill="#232327" stroke="#333338"/>
+    <text x="20" y="487" class="sans" font-size="10.5" font-weight="600" fill="#f2f2f7">rocket_f00015.png</text>
+    <rect x="284" y="476" width="52" height="15" rx="4" fill="rgba(14,165,233,0.22)"/>
+    <text x="310" y="487" text-anchor="middle" class="sans" font-size="8.5" font-weight="700" fill="#7dd3fc">单帧 PNG</text>
+    <text x="20" y="503" class="sans" font-size="9.5" fill="#a1a1aa">64.2 KB · 750×750 · 第 15 帧 · 0.12s 秒出</text>
+    <text x="20" y="520" class="sans" font-size="9" fill="#60a5fa">透明预览    ·    定位文件    ·    复制路径</text>
   </g>
-  <text x="986" y="636" text-anchor="middle" class="sans" font-size="12.5" fill="#cbd5e1">03 · 内置 WebGL 透明预览与边缘质检</text>
+  <text x="986" y="658" text-anchor="middle" class="sans" font-size="12.5" fill="#cbd5e1">03 · 全格式透明质检预览与多格式产出卡片</text>
 </svg>
