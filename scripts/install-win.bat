@@ -24,9 +24,9 @@ echo ==^> Copying plugin files to: "%TARGET_PATH%"
 xcopy "%PLUGIN_SRC%" "%TARGET_PATH%" /E /I /Y /Q >nul
 
 echo.
-echo [OK] Installation complete!
+echo [OK] Installation complete (with bundled FFmpeg)!
 echo 1. Restart After Effects
-echo 2. Open: Window -^> Extensions -^> Alpha MP4 导出器 (H5/KRN)
-echo 3. Make sure ffmpeg.exe is in PATH or placed at plugin\bin\win32-x64\ffmpeg.exe
+echo 2. Open: Window -^> Extensions -^> Alpha 动效导出器 (MP4/WebP/PNG)
+echo 3. Ready to export MP4 / WebP / PNG Sequence / Current Frame out of the box!
 echo.
 pause

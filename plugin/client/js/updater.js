@@ -10,6 +10,11 @@ const { execFile } = require('child_process');
 
 const DEFAULT_REPO = 'z83462971/ae-alpha-mp4-exporter';
 const CHECK_COOLDOWN_MS = 24 * 60 * 60 * 1000; // 24 hours
+const DEFAULT_MIRROR_PREFIXES = [
+  'https://ghfast.top/',
+  'https://gh-proxy.com/',
+  'https://mirror.ghproxy.com/'
+];
 
 function parseVersion(versionStr) {
   const cleaned = String(versionStr || '0.0.0')
@@ -79,6 +84,139 @@ function buildMirroredUrl(rawUrl, mirrorPrefix) {
   if (!prefix) return rawUrl;
   const normalizedPrefix = prefix.endsWith('/') ? prefix : `${prefix}/`;
   return normalizedPrefix + rawUrl;
+}
+
+function isGitHubDownloadUrl(urlStr) {
+  return /^https:\/\/(github\.com|objects\.githubusercontent\.com|raw\.githubusercontent\.com)\//i.test(String(urlStr || '').trim());
+}
+
+function extractMirrorHostLabel(prefix) {
+  try {
+    return new URL(prefix).host;
+  } catch (e) {
+    return String(prefix || '').replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+  }
+}
+
+/**
+ * Build ordered download candidates with automatic domestic GitHub mirror fallback.
+ * - If user configured a custom mirrorPrefix: try custom mirror first, then direct GitHub, then built-in mirrors.
+ * - Otherwise: try direct GitHub first, then automatically fall back to built-in domestic mirrors.
+ * - Non-GitHub URLs (e.g. intranet CDN or local loopback tests) are returned as-is.
+ */
+function buildDownloadCandidates(rawUrl, userMirrorPrefix, fallbackMirrors) {
+  const cleanRaw = String(rawUrl || '').trim();
+  const custom = String(userMirrorPrefix || '').trim();
+  const candidates = [];
+
+  const pushUnique = (url, label, isMirror, mirrorPrefix) => {
+    if (!url || candidates.some((c) => c.url === url)) return;
+    candidates.push({ url, label, isMirror: Boolean(isMirror), mirrorPrefix: mirrorPrefix || '' });
+  };
+
+  if (custom) {
+    pushUnique(
+      buildMirroredUrl(cleanRaw, custom),
+      `自定义镜像 (${extractMirrorHostLabel(custom)})`,
+      true,
+      custom
+    );
+  }
+
+  pushUnique(cleanRaw, isGitHubDownloadUrl(cleanRaw) ? 'GitHub 直连' : '主下载源', false, '');
+
+  if (isGitHubDownloadUrl(cleanRaw)) {
+    const mirrors = Array.isArray(fallbackMirrors) && fallbackMirrors.length > 0
+      ? fallbackMirrors
+      : DEFAULT_MIRROR_PREFIXES;
+    mirrors.forEach((m, idx) => {
+      const mStr = String(m || '').trim();
+      if (!mStr) return;
+      pushUnique(
+        buildMirroredUrl(cleanRaw, mStr),
+        `国内镜像 ${idx + 1} (${extractMirrorHostLabel(mStr)})`,
+        true,
+        mStr
+      );
+    });
+  }
+
+  return candidates;
+}
+
+async function httpGetTextWithMirrorFallback(rawUrl, options) {
+  const opts = options || {};
+  const candidates = buildDownloadCandidates(rawUrl, opts.mirrorPrefix, opts.fallbackMirrors);
+  const fetcher = typeof opts.fetchTextFn === 'function' ? opts.fetchTextFn : httpGetText;
+  let lastErr = null;
+
+  for (let i = 0; i < candidates.length; i++) {
+    const cand = candidates[i];
+    const hasMore = i < candidates.length - 1;
+    const timeoutMs = (!cand.isMirror && hasMore)
+      ? (opts.directTimeoutMs || 8000)
+      : (opts.timeoutMs || 12000);
+    try {
+      const text = await fetcher(cand.url, Object.assign({}, opts, { timeoutMs }));
+      return { text, candidate: cand, attempts: i + 1 };
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr || new Error('下载文本资源失败');
+}
+
+async function downloadWithMirrorFallback(rawUrl, destPath, options) {
+  const opts = options || {};
+  const candidates = buildDownloadCandidates(rawUrl, opts.mirrorPrefix, opts.fallbackMirrors);
+  const downloader = typeof opts.downloadFn === 'function' ? opts.downloadFn : downloadFileWithProgress;
+  let lastErr = null;
+
+  for (let i = 0; i < candidates.length; i++) {
+    if (opts.cancelToken && opts.cancelToken.cancelled) {
+      throw new Error('UPDATE_CANCELLED');
+    }
+
+    const cand = candidates[i];
+    const hasMore = i < candidates.length - 1;
+    const timeoutMs = (!cand.isMirror && hasMore)
+      ? (opts.directTimeoutMs || 10000)
+      : (opts.mirrorTimeoutMs || opts.timeoutMs || 30000);
+
+    if (typeof opts.onAttempt === 'function') {
+      opts.onAttempt({
+        index: i,
+        total: candidates.length,
+        candidate: cand,
+        previousError: lastErr ? lastErr.message : ''
+      });
+    }
+
+    try {
+      if (fs.existsSync(destPath)) {
+        try { fs.unlinkSync(destPath); } catch (e) {}
+      }
+      const res = await downloader(cand.url, destPath, {
+        currentVersion: opts.currentVersion,
+        timeoutMs,
+        cancelToken: opts.cancelToken,
+        onProgress: opts.onProgress
+          ? (prog) => opts.onProgress(Object.assign({}, prog, { candidate: cand }))
+          : undefined
+      });
+      return Object.assign({}, res, { candidate: cand, attempts: i + 1 });
+    } catch (err) {
+      if (err && (err.message === 'UPDATE_CANCELLED' || err.message === 'INSTALL_CANCELLED')) {
+        throw err;
+      }
+      lastErr = err;
+      try {
+        if (fs.existsSync(destPath)) fs.unlinkSync(destPath);
+      } catch (e) {}
+    }
+  }
+
+  throw lastErr || new Error('所有下载源均连接失败');
 }
 
 function shouldAutoCheck(lastCheckAt, nowMs) {
@@ -374,6 +512,21 @@ function copyDirRecursive(src, dst) {
   }
 }
 
+function copyDirMissingOnly(src, dst) {
+  fs.mkdirSync(dst, { recursive: true });
+  const entries = fs.readdirSync(src, { withFileTypes: true });
+  for (const ent of entries) {
+    if (ent.name === '.DS_Store') continue;
+    const srcPath = path.join(src, ent.name);
+    const dstPath = path.join(dst, ent.name);
+    if (ent.isDirectory()) {
+      copyDirMissingOnly(srcPath, dstPath);
+    } else if (ent.isFile() && !fs.existsSync(dstPath)) {
+      fs.copyFileSync(srcPath, dstPath);
+    }
+  }
+}
+
 function clearDirContents(dirPath) {
   if (!fs.existsSync(dirPath)) return;
   for (const name of fs.readdirSync(dirPath)) {
@@ -436,9 +589,9 @@ function applyHotReplaceUpdate(extractedPluginDir, extensionRoot) {
       clearDirContents(extensionRoot);
       copyDirRecursive(extractedPluginDir, extensionRoot);
 
-      // Restore user's bundled FFmpeg binaries
+      // Restore user's custom FFmpeg binaries without clobbering newer bundled binaries from the update
       if (hasStashedBin) {
-        copyDirRecursive(binStashDir, path.join(extensionRoot, 'bin'));
+        copyDirMissingOnly(binStashDir, path.join(extensionRoot, 'bin'));
       }
     } catch (swapErr) {
       // Roll back cleanly to backup
@@ -506,18 +659,29 @@ async function performUpdate(options) {
 
   const stageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ae-alpha-mp4-update-'));
   const downloadedFile = path.join(stageDir, targetAsset.name);
-  const downloadUrl = buildMirroredUrl(targetAsset.url, mirrorPrefix);
 
   try {
-    // Step 1: Download release asset
+    // Step 1: Download release asset (with automatic domestic mirror fallback on timeout/failure)
     emit('downloading', 5, `正在下载 ${targetAsset.name}...`);
-    await downloadFileWithProgress(downloadUrl, downloadedFile, {
+    await downloadWithMirrorFallback(targetAsset.url, downloadedFile, {
+      mirrorPrefix,
       currentVersion: updateInfo.currentVersion,
       cancelToken,
-      onProgress: ({ downloadedBytes, totalBytes, percent }) => {
+      directTimeoutMs: 10000,
+      mirrorTimeoutMs: 30000,
+      onAttempt: ({ index, candidate, previousError }) => {
+        if (index === 0) {
+          emit('downloading', 5, `正在连接 ${candidate.label} 下载 ${targetAsset.name}...`);
+        } else {
+          const reason = previousError ? `（${previousError}）` : '';
+          emit('downloading', 5, `上个源不可用${reason}，自动切换 ${candidate.label}...`);
+        }
+      },
+      onProgress: ({ downloadedBytes, totalBytes, percent, candidate }) => {
         const mbDone = (downloadedBytes / (1024 * 1024)).toFixed(2);
         const mbTotal = totalBytes > 0 ? ` / ${(totalBytes / (1024 * 1024)).toFixed(2)} MB` : ' MB';
-        emit('downloading', Math.max(5, Math.min(80, Math.round(percent * 0.8))), `下载中 (${mbDone}${mbTotal})...`);
+        const srcTag = candidate && candidate.isMirror ? ` [${candidate.label}]` : '';
+        emit('downloading', Math.max(5, Math.min(80, Math.round(percent * 0.8))), `下载中${srcTag} (${mbDone}${mbTotal})...`);
       }
     });
 
@@ -525,12 +689,13 @@ async function performUpdate(options) {
     if (updateInfo.assets.checksums && updateInfo.assets.checksums.url) {
       emit('verifying', 84, '正在校验安装包 SHA256 完整性...');
       try {
-        const sumsUrl = buildMirroredUrl(updateInfo.assets.checksums.url, mirrorPrefix);
-        const sumsText = await httpGetText(sumsUrl, {
+        const sumsRes = await httpGetTextWithMirrorFallback(updateInfo.assets.checksums.url, {
+          mirrorPrefix,
           currentVersion: updateInfo.currentVersion,
-          timeoutMs: 10000
+          directTimeoutMs: 8000,
+          timeoutMs: 12000
         });
-        await verifySha256(downloadedFile, sumsText, targetAsset.name);
+        await verifySha256(downloadedFile, sumsRes.text, targetAsset.name);
       } catch (verifyErr) {
         // Hard-fail on actual hash mismatch; only tolerate network glitch fetching optional checksums
         if (verifyErr.message && verifyErr.message.indexOf('SHA256 校验失败') >= 0) {
@@ -601,13 +766,18 @@ async function performUpdate(options) {
 module.exports = {
   DEFAULT_REPO,
   CHECK_COOLDOWN_MS,
+  DEFAULT_MIRROR_PREFIXES,
   parseVersion,
   compareVersions,
   getInstalledVersion,
   detectInstallMode,
   buildMirroredUrl,
+  isGitHubDownloadUrl,
+  buildDownloadCandidates,
   shouldAutoCheck,
+  httpGetTextWithMirrorFallback,
   downloadFileWithProgress,
+  downloadWithMirrorFallback,
   parseChecksumsText,
   computeFileSha256,
   verifySha256,

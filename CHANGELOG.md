@@ -2,6 +2,21 @@
 
 所有重要版本变更都将记录在本文件中。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本规范。
 
+## [1.3.3] - 2026-12-16
+
+### Added
+- **一体化免配置安装包（内置静态 FFmpeg 依赖）**：
+  - 新增 `scripts/fetch-bundled-ffmpeg.js` 自动拉取并校验多平台静态 FFmpeg（`darwin-arm64` / `darwin-x64` / `win32-x64`，完整内置 `libx264`、`libx265`、`libwebp`、`libwebp_anim`）；
+  - `scripts/build-installer.sh` 默认将静态 FFmpeg 一并打入安装包：`AlphaMP4Exporter-1.3.3-macOS.pkg` 内置 Apple Silicon + Intel 双架构 FFmpeg（`postinstall` 自动赋权并清除 Gatekeeper 隔离属性）；跨平台 `AlphaMP4Exporter-1.3.3.zip` 同时内置 macOS 与 Windows FFmpeg，实现真正的一键安装、开箱即用；
+  - 保留 `--no-bundle-ffmpeg` 参数以供开发者按需构建轻量包。
+- **下载源内置默认国内镜像自动回退**：
+  - `dependencies.json` 与 `updater.js` / `dependency-manager.js` 内置默认国内 GitHub 镜像链（`ghfast.top` → `gh-proxy.com` → `mirror.ghproxy.com`）；
+  - 无论是在线热更新还是重装静态 FFmpeg，直连 GitHub 失败或超时（10s）后自动顺次切换国内镜像，无需用户手动配置代理前缀（同时支持自定义镜像优先）。
+
+### Changed
+- 优化 `updater.js` 热更新时对 `bin/` 目录的保留策略：保留用户自定义二进制的同时不再覆盖新版安装包内置的 FFmpeg。
+- 更新 `scripts/install-win.bat` 与跨平台安装脚本说明文案。
+
 ## [1.3.2] - 2026-12-15
 
 ### Fixed

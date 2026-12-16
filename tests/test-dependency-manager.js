@@ -13,8 +13,9 @@ async function main() {
   const extRoot = path.join(__dirname, '..', 'plugin');
   const clientDir = path.join(extRoot, 'client');
 
-  // 1. Validate dependencies.json config for all major desktop platforms
+  // 1. Validate dependencies.json config for all major desktop platforms & default domestic mirrors
   const cfg = depManager.loadDependencyConfig(clientDir);
+  assert.ok(Array.isArray(cfg.defaultMirrors) && cfg.defaultMirrors.length >= 2, 'Should define default domestic mirrors');
   assert.ok(cfg.ffmpeg && cfg.ffmpeg.targets);
   for (const key of ['darwin-arm64', 'darwin-x64', 'win32-x64']) {
     const t = cfg.ffmpeg.targets[key];

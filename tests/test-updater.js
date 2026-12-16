@@ -37,7 +37,7 @@ async function main() {
   assert.strictEqual(updater.compareVersions('v1.1.0', '1.1.0'), 0);
   assert.strictEqual(updater.compareVersions('1.0.0', '1.0.1'), -1);
 
-  // 2. Mirror prefix builder
+  // 2. Mirror prefix builder & automatic domestic fallback candidates
   assert.strictEqual(
     updater.buildMirroredUrl('https://github.com/a/b.zip', ''),
     'https://github.com/a/b.zip'
@@ -50,6 +50,57 @@ async function main() {
     updater.buildMirroredUrl('https://github.com/a/b.zip', 'https://ghfast.top/'),
     'https://ghfast.top/https://github.com/a/b.zip'
   );
+
+  // Default GitHub URL builds: Direct -> Built-in Domestic Mirrors
+  const ghCandidates = updater.buildDownloadCandidates('https://github.com/a/b.zip', '');
+  assert.ok(ghCandidates.length >= 4, 'Should include direct + 3 built-in domestic mirrors');
+  assert.strictEqual(ghCandidates[0].url, 'https://github.com/a/b.zip');
+  assert.strictEqual(ghCandidates[0].isMirror, false);
+  assert.strictEqual(ghCandidates[1].url, 'https://ghfast.top/https://github.com/a/b.zip');
+  assert.strictEqual(ghCandidates[1].isMirror, true);
+
+  // Custom mirror prefix goes first, then direct, then deduplicated built-in mirrors
+  const customCandidates = updater.buildDownloadCandidates('https://github.com/a/b.zip', 'https://ghfast.top');
+  assert.strictEqual(customCandidates[0].url, 'https://ghfast.top/https://github.com/a/b.zip');
+  assert.strictEqual(customCandidates[1].url, 'https://github.com/a/b.zip');
+  assert.strictEqual(
+    customCandidates.filter((c) => c.url === 'https://ghfast.top/https://github.com/a/b.zip').length,
+    1,
+    'Mirror URLs must be deduplicated'
+  );
+
+  // Non-GitHub URLs (local/intranet) must NOT get GitHub proxy prefixes appended
+  const localCandidates = updater.buildDownloadCandidates('http://127.0.0.1:8080/pkg.zip', '');
+  assert.strictEqual(localCandidates.length, 1);
+  assert.strictEqual(localCandidates[0].url, 'http://127.0.0.1:8080/pkg.zip');
+
+  // Verify downloadWithMirrorFallback rolls over from failed direct -> domestic mirror 1
+  {
+    const fbTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ae-mirror-fb-'));
+    try {
+      const dest = path.join(fbTmp, 'file.gz');
+      const triedUrls = [];
+      const fbRes = await updater.downloadWithMirrorFallback('https://github.com/a/b.gz', dest, {
+        mirrorPrefix: '',
+        downloadFn: async (url, outPath) => {
+          triedUrls.push(url);
+          if (triedUrls.length === 1) {
+            throw new Error('网络连接超时');
+          }
+          fs.writeFileSync(outPath, 'ok-from-mirror');
+          return { destPath: outPath, size: 14 };
+        }
+      });
+      assert.strictEqual(triedUrls.length, 2);
+      assert.strictEqual(triedUrls[0], 'https://github.com/a/b.gz');
+      assert.strictEqual(triedUrls[1], 'https://ghfast.top/https://github.com/a/b.gz');
+      assert.strictEqual(fbRes.attempts, 2);
+      assert.strictEqual(fbRes.candidate.isMirror, true);
+      assert.strictEqual(fs.readFileSync(dest, 'utf8'), 'ok-from-mirror');
+    } finally {
+      fs.rmSync(fbTmp, { recursive: true, force: true });
+    }
+  }
 
   // 3. Cooldown check
   const now = 1_700_000_000_000;

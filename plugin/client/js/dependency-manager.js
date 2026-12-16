@@ -324,30 +324,44 @@ async function installManagedFFmpeg(options) {
     let downloaded = false;
     let lastErr = null;
 
+    const fallbackMirrors = Array.isArray(config.defaultMirrors) && config.defaultMirrors.length > 0
+      ? config.defaultMirrors
+      : updater.DEFAULT_MIRROR_PREFIXES;
+
     for (let i = 0; i < urlsToTry.length; i++) {
       if (opts.cancelToken && opts.cancelToken.cancelled) {
         throw new Error('INSTALL_CANCELLED');
       }
       const rawUrl = urlsToTry[i];
-      const url = updater.buildMirroredUrl(rawUrl, opts.mirrorPrefix);
-      const label = i === 0 ? '主下载源' : '备用下载源';
+      const versionTag = i === 0 ? '主版本' : '备用版本';
 
-      emit('downloading', 3, `正在连接${label} (${platformKey})...`);
       try {
-        await updater.downloadFileWithProgress(url, gzTempPath, {
-          timeoutMs: 45000,
+        await updater.downloadWithMirrorFallback(rawUrl, gzTempPath, {
+          mirrorPrefix: opts.mirrorPrefix,
+          fallbackMirrors,
+          directTimeoutMs: 10000,
+          mirrorTimeoutMs: 45000,
           cancelToken: opts.cancelToken,
-          onProgress: ({ downloadedBytes, totalBytes, percent }) => {
+          onAttempt: ({ index, candidate, previousError }) => {
+            if (index === 0) {
+              emit('downloading', 3, `正在连接 ${candidate.label} (${platformKey} · ${versionTag})...`);
+            } else {
+              const reason = previousError ? `（${previousError}）` : '';
+              emit('downloading', 3, `上个源不可用${reason}，自动切换 ${candidate.label}...`);
+            }
+          },
+          onProgress: ({ downloadedBytes, totalBytes, percent, candidate }) => {
             const mbDone = (downloadedBytes / (1024 * 1024)).toFixed(1);
             const mbTotal = totalBytes > 0 ? ` / ${(totalBytes / (1024 * 1024)).toFixed(1)} MB` : ' MB';
             const mappedPct = Math.max(4, Math.min(82, Math.round(percent * 0.82)));
-            emit('downloading', mappedPct, `正在下载 FFmpeg (${mbDone}${mbTotal})...`);
+            const srcTag = candidate && candidate.isMirror ? ` [${candidate.label}]` : '';
+            emit('downloading', mappedPct, `正在下载 FFmpeg${srcTag} (${mbDone}${mbTotal})...`);
           }
         });
         downloaded = true;
         break;
       } catch (dlErr) {
-        if (dlErr && dlErr.message === 'UPDATE_CANCELLED') {
+        if (dlErr && (dlErr.message === 'UPDATE_CANCELLED' || dlErr.message === 'INSTALL_CANCELLED')) {
           throw new Error('INSTALL_CANCELLED');
         }
         lastErr = dlErr;
