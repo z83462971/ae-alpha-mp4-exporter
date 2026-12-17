@@ -115,6 +115,12 @@ Windows 直接双击运行 `scripts\install-win.bat`。
 
 ---
 
+## 发布前：验证全新安装可以导出
+
+- 在不同 AE 版本和语言的干净用户配置中安装最终 PKG/ZIP，不沿用开发机的自定义模板。macOS 优先覆盖 Apple Silicon 和 Intel；发布 Windows 安装包时也单独验证 Windows。
+- 打开包含透明、半透明和完全不透明区域的短合成。先点右上角状态胶囊做环境体检，再实际导出 H5 MP4，并在黑白背景上检查边缘；同时验证支持的其他导出目标及有、无音频场景。
+- 至少覆盖中文的「具有 Alpha 的高品质」「使用 Alpha 无损」及英文自带模板；确认首选不可用时能尝试其余候选，不会使用「仅 Alpha」。如果整套模板不可用，体检应明确提示用 AE 的「编辑 → 模板 → 输出模块」加载或创建 RGB + Alpha 模板。FFmpeg 显示正常不代表 AE 模板正常。
+
 ## 自定义业务预设 & 二次打包
 
 - **微调 H5 / KRN 默认规范**：直接编辑 [`plugin/client/presets/scenes.json`](./plugin/client/presets/scenes.json) 中的 `scenes.h5.defaults` 或 `scenes.krn.defaults`。

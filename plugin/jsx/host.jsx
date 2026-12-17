@@ -189,7 +189,7 @@ var AlphaMP4Host = (function () {
 
   function getOmSettingsSafe(om) {
     try {
-      return om.getSettings(GetSettingsFormat.STRING_SETTABLE) || {};
+      return om.getSettings(GetSettingsFormat.STRING) || {};
     } catch (e) {
       return {};
     }
@@ -224,13 +224,13 @@ var AlphaMP4Host = (function () {
     if (combined.indexOf('photoshop') >= 0 || combined.indexOf('psd') >= 0) {
       return { mode: 'sequence', ext: 'psd' };
     }
-    if (combined.indexOf('sequence') >= 0 || combined.indexOf('序列') >= 0) {
-      return { mode: 'sequence', ext: 'png' };
-    }
     if (combined.indexOf('avi') >= 0) {
       return { mode: 'video', ext: 'avi' };
     }
-    return { mode: 'video', ext: 'mov' };
+    if (/quick\s*time|prores|\bmov\b/.test(combined)) {
+      return { mode: 'video', ext: 'mov' };
+    }
+    return null;
   }
 
   /**
@@ -248,109 +248,75 @@ var AlphaMP4Host = (function () {
     }
 
     var rules = [
-      // Priority 1: Built-in High Quality with Alpha (ProRes 4444, super fast & Straight Alpha)
-      /high\s*quality.*alpha|alpha.*high\s*quality|高质量.*alpha|alpha.*高质量/i,
-      // Priority 2: Built-in Lossless with Alpha (Animation / ProRes 4444)
+      /high\s*quality.*alpha|alpha.*high\s*quality|(?:高质量|高品质).*alpha|alpha.*(?:高质量|高品质)/i,
       /lossless.*alpha|alpha.*lossless|无损.*alpha|alpha.*无损/i,
-      // Priority 3: ProRes 4444 templates
-      /prores\s*4444/i,
-      // Priority 4: PNG Sequence with Alpha
+      /pro\s*res\s*4444/i,
       /png.*alpha|alpha.*png/i,
-      // Priority 5: TIFF Sequence with Alpha
       /tiff?.*alpha|alpha.*tiff?/i,
-      // Priority 6: Any visible template mentioning Alpha (excluding Alpha-only matte templates)
       /alpha/i
     ];
 
+    var candidates = [];
     for (var r = 0; r < rules.length; r++) {
       for (var j = 0; j < visible.length; j++) {
-        var tName = visible[j];
-        // Skip "Alpha Only" templates that omit RGB
-        if (/alpha\s*only|仅\s*alpha/i.test(tName)) continue;
-        if (rules[r].test(tName)) {
-          return { found: true, name: tName, allVisible: visible };
+        var name = visible[j];
+        if (/alpha\s*only|only\s*alpha|仅\s*(?:限\s*)?alpha|只\s*(?:有\s*)?alpha/i.test(name)) continue;
+        var duplicate = false;
+        for (var k = 0; k < candidates.length; k++) {
+          if (candidates[k] === name) { duplicate = true; break; }
         }
+        if (!duplicate && rules[r].test(name)) candidates.push(name);
       }
     }
 
-    return { found: false, name: '', allVisible: visible };
+    return { found: candidates.length > 0, name: candidates[0] || '', allVisible: visible, candidates: candidates };
   }
 
-  function enforceStraightAlphaAndAudio(om, includeAudio) {
-    // Enforce RGB + Alpha channels & Straight (Unmatted) color to avoid dark halos
-    trySetAnyKeyVal(om, ['Channels', '通道'], ['RGB + Alpha']);
-    trySetAnyKeyVal(
-      om,
-      ['Color', '颜色'],
-      ['Straight (Unmatted)', '直通(无杂边)', '直接(无杂边)', '直通（无杂边）', '直接（无杂边）']
-    );
-    trySetAnyKeyVal(om, ['Depth', '深度'], ['Millions of Colors+', '数百万种颜色+']);
-
-    if (includeAudio) {
-      trySetAnyKeyVal(
-        om,
-        ['Output Audio', '输出音频'],
-        ['On', 'Auto', '2', '开', '自动', '音频输出自动']
-      );
-    } else {
-      trySetAnyKeyVal(
-        om,
-        ['Output Audio', '输出音频'],
-        ['Off', '0', '关', '音频输出关']
-      );
-    }
-  }
-
-  function configureAlphaOutputModule(om, includeAudio) {
-    // Strategy 1: Apply built-in Alpha Output Module template (most reliable across all AE locales!)
-    var pick = pickBestAlphaTemplate(om);
-    if (pick.found) {
+  function configureAlphaOutputModule(rqItem, includeAudio) {
+    var pick = pickBestAlphaTemplate(rqItem.outputModule(1));
+    var failures = [];
+    for (var i = 0; i < pick.candidates.length; i++) {
+      var name = pick.candidates[i];
       try {
-        om.applyTemplate(pick.name);
-        enforceStraightAlphaAndAudio(om, includeAudio);
-        var cur = getOmSettingsSafe(om);
-        var fmtStr = readFormatString(cur);
-        var info = detectFormatInfo(fmtStr, pick.name);
-        return {
-          ok: true,
-          strategy: 'template',
-          templateName: pick.name,
-          formatStr: fmtStr,
-          mode: info.mode,
-          ext: info.ext
-        };
+        rqItem.outputModule(1).applyTemplate(name);
+        var om = rqItem.outputModule(1);
+        var settings = getOmSettingsSafe(om);
+        var channels = String(settings['Channels'] || settings['通道'] || '');
+        var isStockAlpha = /^(?:high quality with alpha|lossless with alpha|具有\s*alpha\s*的高品质|带\s*alpha\s*的高质量|使用\s*alpha\s*无损|带\s*alpha\s*的无损)$/i.test(name);
+        if (channels ? !(/rgb/i.test(channels) && /alpha/i.test(channels)) : !isStockAlpha) {
+          failures.push(name + ': 未确认 RGB + Alpha');
+          continue;
+        }
+        var fmtStr = readFormatString(settings);
+        var info = detectFormatInfo(fmtStr, '');
+        if (!fmtStr) {
+          try {
+            var file = om.file;
+            var ext = file && /\.([^.]+)$/.exec(file.name);
+            if (ext) info = detectFormatInfo(ext[1], '');
+          } catch (fileErr) {}
+          if (!info) info = detectFormatInfo('', name);
+        }
+        if (!info) {
+          failures.push(name + ': 无法识别中间文件格式 ' + fmtStr);
+          continue;
+        }
+
+        // The template owns Format, Channels and Depth. AE can make these read-only.
+        // setSettings can invalidate om, so callers must reacquire it before setting file.
+        if (info.mode === 'video') {
+          trySetAnyKeyVal(
+            om, ['Output Audio', '输出音频'],
+            includeAudio ? ['On', 'Auto', '开', '自动'] : ['Off', '关', '音频输出关']
+          );
+        }
+        return { ok: true, strategy: 'template', templateName: name, formatStr: fmtStr, mode: info.mode, ext: info.ext };
       } catch (tplErr) {
-        // Fall through to Strategy 2
+        failures.push(name + ': ' + tplErr.toString());
       }
     }
 
-    // Strategy 2: Directly set Format to PNG Sequence / QuickTime / TIFF Sequence
-    var formatOk = trySetAnyKeyVal(
-      om,
-      ['Format', '格式'],
-      ['PNG Sequence', 'PNG 序列', 'PNG序列', 'QuickTime', 'TIFF Sequence', 'TIFF 序列']
-    );
-
-    if (formatOk) {
-      enforceStraightAlphaAndAudio(om, includeAudio);
-      var cur2 = getOmSettingsSafe(om);
-      var fmtStr2 = readFormatString(cur2);
-      var info2 = detectFormatInfo(fmtStr2, '');
-      return {
-        ok: true,
-        strategy: 'setSettings',
-        templateName: '',
-        formatStr: fmtStr2,
-        mode: info2.mode,
-        ext: info2.ext
-      };
-    }
-
-    return {
-      ok: false,
-      templates: pick.allVisible,
-      currentSettings: getOmSettingsSafe(om)
-    };
+    return { ok: false, templates: pick.allVisible, failures: failures };
   }
 
   function configureWavOutputModule(om) {
@@ -447,17 +413,18 @@ var AlphaMP4Host = (function () {
       var compInfo = serializeComp(comp);
       var wantAudio = Boolean(opts.includeAudio && compInfo && compInfo.hasAudio);
 
-      var omMain = rqItem.outputModule(1);
-      var cfg = configureAlphaOutputModule(omMain, wantAudio);
+      var cfg = configureAlphaOutputModule(rqItem, wantAudio);
       if (!cfg.ok) {
         var tplList = cfg.templates && cfg.templates.length ? cfg.templates.join(', ') : '(无)';
         throw new Error(
           '无法配置带 Alpha 通道的输出模块。当前可用模板: [' +
             tplList +
-            ']。请在 AE「编辑 -> 模板 -> 输出模块」中确保存在带 Alpha 的模板（如 High Quality with Alpha / 高质量（带 Alpha））。'
+            ']。' + (cfg.failures.length ? '已尝试: ' + cfg.failures.join('；') + '。' : '') +
+            '请检查 AE 输出模块模板的通道是否为 RGB + Alpha。'
         );
       }
 
+      var omMain = rqItem.outputModule(1);
       var renderedFilePath = '';
       var audioPath = '';
 
@@ -658,12 +625,12 @@ var AlphaMP4Host = (function () {
         rqItem.timeSpanStart = targetTime;
         rqItem.timeSpanDuration = frameDur;
 
-        var om = rqItem.outputModule(1);
-        var cfg = configureAlphaOutputModule(om, false);
+        var cfg = configureAlphaOutputModule(rqItem, false);
         if (!cfg.ok) {
           throw new Error('无法配置带 Alpha 的输出模块用于单帧渲染');
         }
 
+        var om = rqItem.outputModule(1);
         var fallbackFile = cfg.mode === 'sequence'
           ? new File(tempFolder.fsName + '/frame_[#####].' + cfg.ext)
           : new File(tempFolder.fsName + '/single_frame.' + cfg.ext);
@@ -743,35 +710,26 @@ var AlphaMP4Host = (function () {
 
       var rq = app.project.renderQueue;
       var tempRqItem = null;
-      var om = null;
-
       try {
-        if (rq.numItems > 0) {
-          om = rq.item(1).outputModule(1);
-        } else {
-          // Find any CompItem in project to probe OutputModule templates safely without rendering
-          var probeComp = null;
-          if (app.project.activeItem && app.project.activeItem instanceof CompItem) {
-            probeComp = app.project.activeItem;
-          } else {
-            for (var i = 1; i <= app.project.numItems; i++) {
-              if (app.project.item(i) instanceof CompItem) {
-                probeComp = app.project.item(i);
-                break;
-              }
+        // Probe on a temporary item so diagnostics never modify the user's queued jobs.
+        var probeComp = app.project.activeItem;
+        if (!(probeComp instanceof CompItem)) {
+          probeComp = null;
+          for (var i = 1; i <= app.project.numItems; i++) {
+            if (app.project.item(i) instanceof CompItem) {
+              probeComp = app.project.item(i);
+              break;
             }
           }
-          if (probeComp) {
-            tempRqItem = rq.items.add(probeComp);
-            om = tempRqItem.outputModule(1);
-          }
         }
-
-        if (om) {
-          var pick = pickBestAlphaTemplate(om);
-          res.hasAlphaTemplate = pick.found;
-          res.matchedTemplate = pick.name || '';
-          res.templateCount = pick.allVisible ? pick.allVisible.length : 0;
+        if (probeComp) {
+          tempRqItem = rq.items.add(probeComp);
+          var pick = pickBestAlphaTemplate(tempRqItem.outputModule(1));
+          var cfg = configureAlphaOutputModule(tempRqItem, false);
+          res.hasAlphaTemplate = cfg.ok;
+          res.matchedTemplate = cfg.templateName || '';
+          res.templateCount = pick.allVisible.length;
+          if (!cfg.ok) res.templateFailures = cfg.failures;
         } else {
           res.status = 'no-comp';
         }
