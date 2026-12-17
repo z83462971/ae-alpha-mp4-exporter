@@ -194,8 +194,8 @@ async function runFullDiagnostics(options) {
       id: 'ae-template',
       title: 'AE 带 Alpha 输出模块模板',
       status: 'ok',
-      badge: '已匹配',
-      detail: `已匹配模板「${aeEnv.matchedTemplate}」(AE ${aeEnv.appVersion || ''}, 共 ${aeEnv.templateCount} 个模板)。`
+      badge: '已验证',
+      detail: `已试用模板「${aeEnv.matchedTemplate}」(AE ${aeEnv.appVersion || ''}, 共 ${aeEnv.templateCount} 个模板)。`
     };
   } else {
     aeItem = {
@@ -203,7 +203,9 @@ async function runFullDiagnostics(options) {
       title: 'AE 带 Alpha 输出模块模板',
       status: 'warn',
       badge: '未匹配到 Alpha 模板',
-      detail: '建议在 AE「编辑 → 模板 → 输出模块」中保留「高质量（带 Alpha）」或「PNG 序列 (RGB+Alpha)」模板。'
+      detail: (aeEnv.templateFailures && aeEnv.templateFailures.length
+        ? `已尝试：${aeEnv.templateFailures.join('；')}。\n` : '') +
+        '请在 AE「编辑 → 模板 → 输出模块」中加载或创建模板，通道设为 RGB + Alpha。'
     };
   }
 
