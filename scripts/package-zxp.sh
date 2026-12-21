@@ -7,7 +7,7 @@ PLUGIN_SRC="$REPO_ROOT/plugin"
 DIST_DIR="$REPO_ROOT/dist"
 CERT_FILE="$DIST_DIR/self-signed.p12"
 CERT_PASS="${ZXP_CERT_PASS:-alpha123456}"
-OUT_ZXP="$DIST_DIR/AlphaMP4Exporter-1.3.3.zxp"
+OUT_ZXP="$DIST_DIR/AlphaMP4Exporter-1.3.4.zxp"
 ZXPSIGN="${ZXPSIGNCMD:-ZXPSignCmd}"
 
 if ! command -v "$ZXPSIGN" >/dev/null 2>&1; then

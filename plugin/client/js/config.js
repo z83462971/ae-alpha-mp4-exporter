@@ -49,6 +49,12 @@ function createDefaultState(presets) {
   const krn = presets.scenes.krn.defaults;
   const webp = presets.scenes.webp.defaults;
   const pngseq = presets.scenes.pngseq.defaults;
+  const frame = (presets.scenes.frame && presets.scenes.frame.defaults) || {
+    compressEnabled: true,
+    compressTier: 'balanced',
+    targetSizeEnabled: false,
+    targetSizeKB: 100
+  };
 
   return {
     selectedScenes: ['h5'], // multi-select subset of ['h5', 'krn', 'webp', 'pngseq', 'frame']
@@ -75,13 +81,13 @@ function createDefaultState(presets) {
       scaleMultiplier: 1, // 1 | 0.75 | 0.5
       webpQuality: 85
     },
-    // Per-scene settings preserved independently across H5, KRN, WebP, and PNG Sequence
+    // Per-scene settings preserved independently across H5, KRN, WebP, PNG Sequence, and Current Frame
     sceneConfigs: {
       h5: Object.assign({}, h5),
       krn: Object.assign({}, krn),
       webp: Object.assign({}, webp),
       pngseq: Object.assign({}, pngseq),
-      frame: {}
+      frame: Object.assign({}, frame)
     }
   };
 }
@@ -127,7 +133,7 @@ function mergeSavedObject(saved, defaults) {
       krn: Object.assign({}, defaults.sceneConfigs.krn, (saved.sceneConfigs && saved.sceneConfigs.krn) || {}),
       webp: Object.assign({}, defaults.sceneConfigs.webp, (saved.sceneConfigs && saved.sceneConfigs.webp) || {}),
       pngseq: Object.assign({}, defaults.sceneConfigs.pngseq, (saved.sceneConfigs && saved.sceneConfigs.pngseq) || {}),
-      frame: {}
+      frame: Object.assign({}, defaults.sceneConfigs.frame, (saved.sceneConfigs && saved.sceneConfigs.frame) || {})
     }
   };
 }

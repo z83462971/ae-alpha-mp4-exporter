@@ -6,7 +6,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 PLUGIN_SRC="$REPO_ROOT/plugin"
 DIST_DIR="$REPO_ROOT/dist"
 CACHE_DIR="$REPO_ROOT/.cache/ffmpeg-static"
-VERSION="1.3.3"
+VERSION="1.3.4"
 EXT_ID="com.alpha.mp4exporter"
 NODE_BIN="${NODE_BIN:-$(command -v node || echo /opt/homebrew/bin/node)}"
 

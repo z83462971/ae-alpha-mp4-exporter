@@ -41,6 +41,7 @@ echo "==> [2/5] 运行全部自动化测试..."
 "$NODE_BIN" tests/test-dependency-manager.js
 "$NODE_BIN" tests/test-e2e-ffmpeg.js
 "$NODE_BIN" tests/test-webp-png-frame.js
+"$NODE_BIN" tests/test-host-and-png-compress.js
 
 echo "==> [3/5] 构建 macOS .pkg、跨平台 .zip 与 SHA256SUMS.txt..."
 "$SCRIPT_DIR/build-installer.sh"

@@ -784,6 +784,8 @@ html, body {
   font-size: 11px;
   word-break: break-word;
   user-select: text;
+  max-height: 110px;
+  overflow-y: auto;
 }
 
 .footer-buttons {

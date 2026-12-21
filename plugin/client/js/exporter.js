@@ -15,6 +15,7 @@ const {
   buildSingleFrameFfmpegArgs
 } = require('./ffmpeg-builder');
 const { buildVapcPayload, injectVapcBox } = require('./vapc-injector');
+const pngCompressor = require('./png-compressor');
 
 function sanitizeFilename(name) {
   const cleaned = String(name || 'composition')
@@ -95,8 +96,9 @@ function resolveSingleFramePath(outputDir, baseName, frameIndex, ext, conflictSt
 function scanImageSequence(tempDir, ext) {
   const entries = fs.readdirSync(tempDir);
   const matched = [];
-  const safeExt = (ext || 'png').replace(/^\./, '');
-  const regex = new RegExp(`^frame_(\\d+)\\.${safeExt}$`, 'i');
+  const safeExt = (ext || 'png').replace(/^\./, '').toLowerCase();
+  const extPattern = (safeExt === 'tif' || safeExt === 'tiff') ? 'tiff?' : safeExt;
+  const regex = new RegExp(`^frame_(\\d+)\\.${extPattern}$`, 'i');
 
   for (const name of entries) {
     const m = name.match(regex);
@@ -1042,6 +1044,13 @@ async function exportSingleFrameFromPng(params) {
     format,
     scaleMultiplier,
     webpQuality,
+    compressEnabled,
+    compressTier,
+    targetSizeEnabled,
+    targetSizeKB,
+    extensionRoot,
+    pngquantPath,
+    forceBuiltinPngQuant,
     ffmpegPath,
     hasLibwebp,
     cwebpPath,
@@ -1061,23 +1070,60 @@ async function exportSingleFrameFromPng(params) {
 
   const outputPath = resolveSingleFramePath(outputDir, baseName, frameIndex, targetFmt, conflictStrategy);
   const needsScale = Math.abs(mult - 1) > 0.001;
+  let compressionInfo = null;
 
   if (targetFmt === 'png' && !needsScale) {
-    fs.copyFileSync(capturedPngPath, outputPath);
+    if (compressEnabled) {
+      compressionInfo = await pngCompressor.compressPngFile({
+        inputPath: capturedPngPath,
+        outputPath,
+        tier: compressTier || 'balanced',
+        targetSizeEnabled: Boolean(targetSizeEnabled),
+        targetSizeKB: Number(targetSizeKB) || 100,
+        extensionRoot,
+        pngquantPath,
+        forceBuiltin: Boolean(forceBuiltinPngQuant),
+        cancelToken
+      });
+    } else {
+      fs.copyFileSync(capturedPngPath, outputPath);
+    }
   } else if (targetFmt === 'png' && needsScale) {
     if (!ffmpegPath) {
       throw new Error('缩放单帧需要 FFmpeg，请先安装或选择 1x 原尺寸导出');
     }
-    const built = buildSingleFrameFfmpegArgs({
-      inputPath: capturedPngPath,
-      sourceWidth,
-      sourceHeight,
-      scaleMode: 'multiplier',
-      scaleMultiplier: mult,
-      format: 'png',
-      outputPath
-    });
-    await runProcessSimple(ffmpegPath, built.args, {}, cancelToken);
+    const scaledDest = compressEnabled
+      ? path.join(os.tmpdir(), `ae-sf-scale-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.png`)
+      : outputPath;
+    try {
+      const built = buildSingleFrameFfmpegArgs({
+        inputPath: capturedPngPath,
+        sourceWidth,
+        sourceHeight,
+        scaleMode: 'multiplier',
+        scaleMultiplier: mult,
+        format: 'png',
+        outputPath: scaledDest
+      });
+      await runProcessSimple(ffmpegPath, built.args, {}, cancelToken);
+      if (compressEnabled) {
+        compressionInfo = await pngCompressor.compressPngFile({
+          inputPath: scaledDest,
+          outputPath,
+          tier: compressTier || 'balanced',
+          targetSizeEnabled: Boolean(targetSizeEnabled),
+          targetSizeKB: Number(targetSizeKB) || 100,
+          extensionRoot,
+          pngquantPath,
+          forceBuiltin: Boolean(forceBuiltinPngQuant),
+          cancelToken
+        });
+      }
+    } finally {
+      if (compressEnabled && scaledDest !== outputPath) {
+        try { fs.unlinkSync(scaledDest); } catch (e) {}
+      }
+    }
   } else {
     // Static WebP output
     const q = Math.max(1, Math.min(100, Math.round(Number(webpQuality) || 85)));
@@ -1141,6 +1187,17 @@ async function exportSingleFrameFromPng(params) {
     codec: targetFmt,
     frameIndex: Math.max(0, Math.round(Number(frameIndex) || 0)),
     frameCount: 1,
+    compression: compressionInfo ? {
+      enabled: true,
+      engine: compressionInfo.engine,
+      originalSize: compressionInfo.originalSize,
+      compressedSize: compressionInfo.compressedSize,
+      savedBytes: compressionInfo.savedBytes,
+      savedPercent: compressionInfo.savedPercent,
+      colors: compressionInfo.colors,
+      usedOriginal: compressionInfo.usedOriginal,
+      targetSizeControl: compressionInfo.targetSizeControl
+    } : null,
     geometry: {
       displayW: dims.width,
       displayH: dims.height,
@@ -1253,6 +1310,18 @@ async function runExportPipeline(params) {
           }
         }
 
+        const frameCfg = (state.sceneConfigs && state.sceneConfigs.frame) || {};
+        if (frameCfg.compressEnabled && typeof onProgress === 'function') {
+          onProgress({
+            phase: 'frame-capture',
+            compIndex: cIdx,
+            totalComps,
+            compName: comp.name,
+            percent: animScenes.length > 0 ? 20 : 75,
+            detail: `正在执行 TinyPNG 智能压缩 (${comp.name})...`
+          });
+        }
+
         const frameResult = await exportSingleFrameFromPng({
           capturedPngPath: sourcePngPath,
           sourceWidth: capRes.width || comp.width,
@@ -1263,6 +1332,12 @@ async function runExportPipeline(params) {
           conflictStrategy: state.conflictStrategy,
           format: 'png',
           scaleMultiplier: 1,
+          compressEnabled: Boolean(frameCfg.compressEnabled),
+          compressTier: frameCfg.compressTier || 'balanced',
+          targetSizeEnabled: Boolean(frameCfg.targetSizeEnabled),
+          targetSizeKB: Number(frameCfg.targetSizeKB) || 100,
+          extensionRoot: caps.extensionRoot || '',
+          pngquantPath: caps.pngquantPath || '',
           ffmpegPath: ffmpegPath || '',
           cancelToken
         });

@@ -140,11 +140,13 @@
         this.gl.uniform4f(this.uAlphaRect, a[0] / vW, a[1] / vH, a[2] / vW, a[3] / vH);
       }
 
-      // Normalize local file URL for both macOS and Windows
-      const normalized = filePath.replace(/\\/g, '/');
-      const url = normalized.startsWith('/')
-        ? 'file://' + encodeURI(normalized)
-        : 'file:///' + encodeURI(normalized);
+      // Safely encode local file path (handles #, %, ?, spaces on both macOS and Windows)
+      const normalized = String(filePath || '').replace(/\\/g, '/');
+      const encoded = normalized
+        .split('/')
+        .map((seg, idx) => (idx === 0 && /^[a-zA-Z]:$/.test(seg) ? seg : encodeURIComponent(seg)))
+        .join('/');
+      const url = encoded.startsWith('/') ? 'file://' + encoded : 'file:///' + encoded;
 
       this.video.loop = true;
       this.video.muted = true;

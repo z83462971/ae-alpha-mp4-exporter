@@ -8,7 +8,7 @@
   <img src="https://img.shields.io/badge/After%20Effects-CC%202019--2025%2B-9999FF?style=flat-square" alt="After Effects" />
   <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows-3b82f6?style=flat-square" alt="Platform" />
   <img src="https://img.shields.io/badge/Formats-MP4%20(VAP)%20%7C%20WebP%20%7C%20PNG-10b981?style=flat-square" alt="Formats" />
-  <img src="https://img.shields.io/badge/Version-v1.3.3-22c55e?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/Version-v1.3.4-22c55e?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/License-MIT-f59e0b?style=flat-square" alt="License" />
 </p>
 
@@ -22,7 +22,7 @@
   - **H5 MP4**：默认 H.264 (`libx264`, `yuv420p`, `main` profile, `+faststart`) + 左 RGB 右 Alpha + 2px 对齐 + 默认静音（满足浏览器自动播放策略）。
   - **KRN MP4**：默认左 RGB 右 Alpha + 16px 硬解对齐 + 标准 **VAP `vapc` MP4 Box 元数据注入**，支持切换 **H.264 / H.265 (`libx265` + `hvc1` tag)** 与 **Alpha 1/2 缩放**。
   - **WebP 透明动图**：独立帧率与最大总帧数限制、独立缩放倍数（`1x/0.75x/0.5x/0.25x`/自定义倍数/宽高）、质量滑块与无损模式、循环次数，以及**两阶段智能体积上限控制**（质量二分搜索 + 可选先降缩放后降帧率兜底）；自动兼容 FFmpeg `libwebp_anim` 与本机 `img2webp` 双引擎。
-  - **PNG 序列 & 导出当前帧**：无损 32-bit Straight-Alpha RGBA PNG 序列自动输出至 `{前缀}_png/{前缀}_00000.png` 独立子目录；「导出当前帧」作为零配置多选目标融入目标栏，支持单选秒出（不经渲染队列、不依赖 FFmpeg）或与动效同批导出 1x 全分辨率透明 PNG 封面图。
+  - **PNG 序列 & 导出当前帧（含 TinyPNG 智能压缩）**：无损 32-bit Straight-Alpha RGBA PNG 序列自动输出至 `{前缀}_png/{前缀}_00000.png` 独立子目录；「导出当前帧」支持 1x 全分辨率透明 PNG 秒出（不经渲染队列、不依赖 FFmpeg），默认启用双引擎类 TinyPNG 智能压缩（`pngquant` 优先 + 内置纯 JS 零依赖 8-bit Alpha 量化兜底，体积降 60%–80% 并保留半透明羽化，支持目标 KB 上限控制）。
   - **多选同批复用渲染 & 全局统一命名**：任意多选 `H5 / KRN / WebP / PNG 序列`，仅需 AE 渲染一次透明母版即连续产出全部格式，支持全局自定义输出文件名前缀。
 - **Straight Alpha 零黑边管线**
   - 自动匹配 AE 内置带 Alpha 模板（如 `高质量（带 Alpha）` / `High Quality with Alpha` / `无损（带 Alpha）`）直出无损 ProRes 4444 `.mov` 母版，兼容中英文 AE 且支持回退 PNG/TIFF 序列帧；
@@ -75,8 +75,8 @@
 
 前往本仓库 **[Releases 页面](../../releases)** 下载最新版安装包：
 
-- **macOS（一体化 `.pkg`，内置 Apple Silicon + Intel FFmpeg）**：下载 `AlphaMP4Exporter-1.3.3-macOS.pkg`，双击按向导一键安装（若系统提示未验证开发者，右键该文件选择「打开」即可）。安装过程会自动开启 Adobe CEP `PlayerDebugMode` 并自动清理内置 FFmpeg 隔离属性。
-- **Windows / macOS 免密码安装（一体化 `.zip`，内置 macOS + Windows FFmpeg）**：下载 `AlphaMP4Exporter-1.3.3.zip` 并解压：
+- **macOS（一体化 `.pkg`，内置 Apple Silicon + Intel FFmpeg）**：下载 `AlphaMP4Exporter-1.3.4-macOS.pkg`，双击按向导一键安装（若系统提示未验证开发者，右键该文件选择「打开」即可）。安装过程会自动开启 Adobe CEP `PlayerDebugMode` 并自动清理内置 FFmpeg 隔离属性。
+- **Windows / macOS 免密码安装（一体化 `.zip`，内置 macOS + Windows FFmpeg）**：下载 `AlphaMP4Exporter-1.3.4.zip` 并解压：
   - macOS 双击 `install-macOS.command`
   - Windows 双击 `install-Windows.bat`
 
@@ -168,6 +168,7 @@ Windows 直接双击运行 `scripts\install-win.bat`。
 
 | 版本 | 日期 | 主要更新 |
 | :--- | :--- | :--- |
+| **v1.3.4** | 2026-12-21 | 修复中文版 AE「具有 Alpha 的高品质」模板匹配与多候选自动回退、WebGL 预览含 `#/%/?` 路径编码、TIFF 序列扫描与报错框滚动等 6 项问题；新增 PNG 单帧类 TinyPNG 双引擎智能压缩（`pngquant` + 零依赖纯 JS 8-bit Alpha 量化，支持目标 KB 上限）。 |
 | **v1.3.3** | 2026-12-16 | 安装包升级为一体化免配置分发（`.pkg` 内置 macOS 双架构、`.zip` 内置 macOS + Windows 静态 FFmpeg，完整支持 H.264/H.265/WebP/PNG 开箱即用）；同时为在线更新与依赖下载内置默认国内镜像自动回退。 |
 | **v1.3.2** | 2026-12-15 | 修复面板无法滚动导致「高级设置」被截断的布局 Bug（展开时自动平滑滚动到可视区）；将「目标合成」弱化合并为「导出目标」卡片顶部单行信息条。 |
 | **v1.3.1** | 2026-12-15 | 精简「导出当前帧」为零配置多选目标并改为 5 按钮紧凑单排排布；升级本地 JSON 文件持久化配置（跨 AE 版本与缓存清理不丢设置，重开面板自动清空临时文件名前缀）。 |

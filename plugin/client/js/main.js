@@ -295,7 +295,11 @@
 
     if (editingScene === 'frame') {
       const fNum = sample.currentFrame != null ? ` · f${sample.currentFrame}` : '';
-      $('geometryPreviewBadge').textContent = `${sample.width}×${sample.height}${fNum} · 1x PNG`;
+      const tierLabels = { high: '高画质', balanced: '均衡', compact: '极限' };
+      const compTag = cfg.compressEnabled
+        ? ` · TinyPNG ${tierLabels[cfg.compressTier] || '均衡'}${cfg.targetSizeEnabled ? ` ≤${cfg.targetSizeKB}KB` : ''}`
+        : ' · 无损 PNG';
+      $('geometryPreviewBadge').textContent = `${sample.width}×${sample.height}${fNum}${compTag}`;
       return;
     }
 
@@ -358,11 +362,8 @@
 
   function renderSceneControls() {
     const selected = getSelectedScenes();
-    const configurable = selected.filter((id) => id !== 'frame');
-    if (configurable.length === 0) {
-      editingScene = 'frame';
-    } else if (!configurable.includes(editingScene)) {
-      editingScene = configurable[0];
+    if (!selected.includes(editingScene)) {
+      editingScene = selected[0];
     }
 
     $('sceneModeGroup').querySelectorAll('.target-toggle').forEach((btn) => {
@@ -371,10 +372,10 @@
 
     const dualTabs = $('dualEditTabs');
     const tabsContainer = $('editTabsContainer');
-    if (configurable.length > 1) {
+    if (selected.length > 1) {
       dualTabs.classList.remove('hidden');
       tabsContainer.innerHTML = '';
-      configurable.forEach((id) => {
+      selected.forEach((id) => {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = `dual-tab${id === editingScene ? ' active' : ''}`;
@@ -386,13 +387,7 @@
         `多格式并行模式（共 ${selected.length} 项）：复用单次 AE 渲染连续产出，点击上方标签分别微调各格式参数。`;
     } else {
       dualTabs.classList.add('hidden');
-      if (selected.length > 1 && selected.includes('frame')) {
-        const primaryName = (presets.scenes[editingScene] && presets.scenes[editingScene].name) || editingScene.toUpperCase();
-        $('sceneDescText').textContent =
-          `并行模式：同时导出 ${primaryName} 与当前帧（1x 透明 PNG），下方仅展示 ${primaryName} 可调参数。`;
-      } else {
-        $('sceneDescText').textContent = (presets.scenes[editingScene] && presets.scenes[editingScene].summary) || '';
-      }
+      $('sceneDescText').textContent = (presets.scenes[editingScene] && presets.scenes[editingScene].summary) || '';
     }
 
     syncFormFromState();
@@ -427,18 +422,19 @@
     const isMp4 = editingScene === 'h5' || editingScene === 'krn';
     const isWebp = editingScene === 'webp';
     const isPngSeq = editingScene === 'pngseq';
-    const isFrameOnly = editingScene === 'frame';
+    const isFrame = editingScene === 'frame';
 
     // Toggle format-specific form groups & advanced sections
     $('mp4FieldsGroup').classList.toggle('hidden', !isMp4);
     $('webpFieldsGroup').classList.toggle('hidden', !isWebp);
     $('pngseqFieldsGroup').classList.toggle('hidden', !isPngSeq);
-    $('formDivider').classList.toggle('hidden', isFrameOnly);
-    $('timeSpanRow').classList.toggle('hidden', isFrameOnly);
+    $('frameFieldsGroup').classList.toggle('hidden', !isFrame);
+    $('formDivider').classList.remove('hidden');
+    $('timeSpanRow').classList.toggle('hidden', isFrame);
 
     $('mp4AdvancedFields').classList.toggle('hidden', !isMp4);
     $('webpAdvancedFields').classList.toggle('hidden', !isWebp);
-    $('btnResetScenePreset').classList.toggle('hidden', isFrameOnly);
+    $('btnResetScenePreset').classList.remove('hidden');
 
     // Global controls
     $('timeSpanGroup').querySelectorAll('.seg-btn').forEach((btn) => {
@@ -544,6 +540,24 @@
       $('pngMaxFramesWrap').classList.toggle('hidden', !cfg.maxFramesEnabled);
 
       syncScaleControls('pngseq', cfg);
+    } else if (isFrame) {
+      const tierNames = { high: '高画质', balanced: '均衡推荐', compact: '极限压缩' };
+      const activeTier = cfg.compressTier || 'balanced';
+      $('chkFrameCompress').checked = cfg.compressEnabled !== false;
+      $('frameCompressOptions').classList.toggle('hidden', cfg.compressEnabled === false);
+      $('frameTierChip').textContent = tierNames[activeTier] || '均衡推荐';
+      $('frameTierGroup').querySelectorAll('.seg-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.tier === activeTier);
+      });
+      $('chkFrameTargetSize').checked = Boolean(cfg.targetSizeEnabled);
+      $('frameTargetSizeBody').classList.toggle('hidden', !cfg.targetSizeEnabled);
+      $('frameTargetSizeChip').classList.toggle('hidden', !cfg.targetSizeEnabled);
+      const tKB = Number(cfg.targetSizeKB) || 100;
+      $('frameTargetSizeChip').textContent = `≤ ${tKB} KB`;
+      $('inputFrameTargetKB').value = tKB;
+      $('frameSizePresetGroup').querySelectorAll('.preset-chip').forEach((btn) => {
+        btn.classList.toggle('active', Number(btn.dataset.kb) === tKB);
+      });
     }
 
     updateGeometryBadge();
@@ -631,7 +645,20 @@
       } else if (item.sceneId === 'frame') {
         sceneTagClass = 'tag-frame';
         sceneLabel = `单帧 ${(item.format || 'png').toUpperCase()}`;
-        metaText = `${formatBytes(item.fileSize)} · ${item.geometry.displayW}×${item.geometry.displayH} · 第 ${item.frameIndex} 帧 · ${(item.elapsedMs / 1000).toFixed(2)}s`;
+        const cmp = item.compression;
+        let sizeText = formatBytes(item.fileSize);
+        if (cmp && cmp.enabled) {
+          if (!cmp.usedOriginal && cmp.savedPercent > 0) {
+            extraBadges += `<span class="tag-badge tag-vapc">-${cmp.savedPercent}%</span>`;
+            sizeText = `${formatBytes(cmp.originalSize)} → ${formatBytes(cmp.compressedSize)}`;
+          }
+          if (cmp.targetSizeControl && cmp.targetSizeControl.enabled) {
+            extraBadges += cmp.targetSizeControl.met
+              ? `<span class="tag-badge tag-vapc">≤${cmp.targetSizeControl.targetKB}KB 达标</span>`
+              : `<span class="tag-badge tag-warn">未达标</span>`;
+          }
+        }
+        metaText = `${sizeText} · ${item.geometry.displayW}×${item.geometry.displayH} · 第 ${item.frameIndex} 帧 · ${(item.elapsedMs / 1000).toFixed(2)}s`;
       } else {
         if (item.hasVapc) extraBadges += '<span class="tag-badge tag-vapc">vapc</span>';
         metaText = `${formatBytes(item.fileSize)} · 视频 ${item.geometry.videoW}×${item.geometry.videoH} · ${item.codec.toUpperCase()} · ${formatFpsDisplay(item.fps)} fps · ${(item.elapsedMs / 1000).toFixed(1)}s`;
@@ -1262,7 +1289,8 @@
         ffmpegCapabilities: {
           hasLibwebp: ffmpegInfo.hasLibwebp,
           img2webpPath: ffmpegInfo.img2webpPath,
-          cwebpPath: ffmpegInfo.cwebpPath
+          cwebpPath: ffmpegInfo.cwebpPath,
+          extensionRoot
         },
         cancelToken: activeCancelToken,
         renderCompInAE: (opts) => {
@@ -1297,7 +1325,14 @@
       $('progressPercentText').textContent = '100%';
       $('progressBarFill').style.width = '100%';
       $('progressDetailText').textContent = results.length === 1 && results[0].sceneId === 'frame'
-        ? `已保存当前帧 ${results[0].fileName} (${formatBytes(results[0].fileSize)})`
+        ? (() => {
+            const f = results[0];
+            const cmp = f.compression;
+            if (cmp && cmp.enabled && !cmp.usedOriginal && cmp.savedPercent > 0) {
+              return `已保存 ${f.fileName}（${formatBytes(cmp.originalSize)} → ${formatBytes(cmp.compressedSize)}，节省 ${cmp.savedPercent}%）`;
+            }
+            return `已保存当前帧 ${f.fileName} (${formatBytes(f.fileSize)})`;
+          })()
         : `成功导出 ${results.length} 项透明动效资源`;
     } catch (err) {
       if (err && err.message === 'EXPORT_CANCELLED') {
@@ -1424,9 +1459,7 @@
         }
       } else {
         selected.push(sceneId);
-        if (sceneId !== 'frame' || selected.length === 1) {
-          editingScene = sceneId;
-        }
+        editingScene = sceneId;
       }
 
       state.selectedScenes = configMod.normalizeSelectedScenes(selected);
@@ -1651,6 +1684,37 @@
       updateGeometryBadge();
     });
     bindScaleControls('pngseq', 'png');
+
+    // Current Frame (TinyPNG Compression) Controls
+    $('chkFrameCompress').addEventListener('change', (e) => {
+      state.sceneConfigs.frame.compressEnabled = e.target.checked;
+      configMod.saveState(state);
+      syncFormFromState();
+    });
+    $('frameTierGroup').addEventListener('click', (e) => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn) return;
+      state.sceneConfigs.frame.compressTier = btn.dataset.tier || 'balanced';
+      configMod.saveState(state);
+      syncFormFromState();
+    });
+    $('chkFrameTargetSize').addEventListener('change', (e) => {
+      state.sceneConfigs.frame.targetSizeEnabled = e.target.checked;
+      configMod.saveState(state);
+      syncFormFromState();
+    });
+    $('frameSizePresetGroup').addEventListener('click', (e) => {
+      const btn = e.target.closest('.preset-chip');
+      if (!btn) return;
+      state.sceneConfigs.frame.targetSizeKB = Number(btn.dataset.kb) || 100;
+      configMod.saveState(state);
+      syncFormFromState();
+    });
+    $('inputFrameTargetKB').addEventListener('input', (e) => {
+      state.sceneConfigs.frame.targetSizeKB = Math.max(5, Math.round(Number(e.target.value) || 100));
+      configMod.saveState(state);
+      syncFormFromState();
+    });
 
     // Global Controls
     $('timeSpanGroup').addEventListener('click', (e) => {

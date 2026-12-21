@@ -2,6 +2,22 @@
 
 所有重要版本变更都将记录在本文件中。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本规范。
 
+## [1.3.4] - 2026-12-21
+
+### Fixed
+- **修复中文版 AE 2023–2025+ 导出报错「无法配置带 Alpha 通道的输出模块」**（`plugin/jsx/host.jsx`）：
+  - 模板匹配 Priority 1 新增「高品质」规则，优先命中新版中文 AE 内置 ProRes 4444 模板「具有 Alpha 的高品质」；
+  - 改为返回按优先级排序的完整带 Alpha 候选模板列表，依次尝试 `applyTemplate`，单个失效模板（如老旧「使用 Alpha 无损耗」）自动平滑回退到下一个可用模板（如「带有 Alpha 的 TIFF 序列」），并在全部失败时透出真实异常原因；
+  - 补充中文 AE 帧率与通道/色深键名兼容，增强 `exporter.js` 对 `.tif` / `.tiff` 序列扩展名的双向兼容。
+- **修复 WebGL 透明预览在合成名或路径含 `#` / `%` / `?` 时黑屏的问题**（`plugin/client/js/webgl-preview.js`）：改用逐段 `encodeURIComponent` 构造本地 `file://` URL。
+- **加固单帧抓取与环境体检稳定性**：`captureSingleFrame` 轮询每次重建 `File` 对象避免 `.length` 缓存竞态；`checkEnvironment` 优先读取 `QUEUED` 队列项；`.error-banner` 增加最大高度滚动防止撑挤布局。
+
+### Added
+- **PNG 单帧「TinyPNG 智能压缩」**（`plugin/client/js/png-compressor.js`）：
+  - 选中「导出当前帧」支持开关（默认开启）、3 档压缩强度（高画质 / 均衡推荐 / 极限压缩）与可选目标体积上限（50/100/200/500 KB 或自定义 KB），结果卡片展示压缩前后体积与节省比例；
+  - **双引擎离线零依赖**：优先调用 `pngquant`（TinyPNG 同源 `libimagequant`），缺失时自动无缝启用内置纯 JS 4D RGBA 加权中位切分 + Floyd-Steinberg 抖动 PNG-8 (`PLTE` + 完整 8-bit `tRNS`) 压缩器，压缩率 ~60%–80%，完美保留半透明羽化边缘且绝不越压越大。
+- 新增 `tests/test-host-and-png-compress.js`，覆盖 `host.jsx` 中英文模板匹配与多候选回退、DOM ID 一致性、WebGL 特殊路径编码及双引擎 TinyPNG 压缩验证。
+
 ## [1.3.3] - 2026-12-16
 
 ### Added

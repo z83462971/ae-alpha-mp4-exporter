@@ -389,6 +389,56 @@
           </div>
         </div>
 
+        <!-- ====== D. Current Frame (Single PNG + TinyPNG Compression) ====== -->
+        <div id="frameFieldsGroup" class="format-fields-group hidden">
+          <div class="field-row">
+            <label class="checkbox-row" for="chkFrameCompress">
+              <input id="chkFrameCompress" type="checkbox" checked />
+              <span>TinyPNG 智能压缩</span>
+              <span class="hint-inline">（保留 8-bit 半透明羽化，体积约降 65%–80%）</span>
+            </label>
+          </div>
+
+          <div id="frameCompressOptions" class="format-fields-group">
+            <div class="field-block">
+              <div class="card-row space-between">
+                <label class="field-label">压缩强度</label>
+                <span class="value-chip" id="frameTierChip">均衡推荐</span>
+              </div>
+              <div class="segmented-control compact" id="frameTierGroup">
+                <button type="button" class="seg-btn" data-tier="high">高画质</button>
+                <button type="button" class="seg-btn active" data-tier="balanced">均衡推荐</button>
+                <button type="button" class="seg-btn" data-tier="compact">极限压缩</button>
+              </div>
+            </div>
+
+            <div class="field-block size-control-box">
+              <div class="card-row space-between">
+                <label class="checkbox-row" for="chkFrameTargetSize">
+                  <input id="chkFrameTargetSize" type="checkbox" />
+                  <span>目标体积上限控制</span>
+                </label>
+                <span class="value-chip hidden" id="frameTargetSizeChip">≤ 100 KB</span>
+              </div>
+              <div id="frameTargetSizeBody" class="size-control-body hidden">
+                <div class="preset-chips" id="frameSizePresetGroup">
+                  <button type="button" class="preset-chip" data-kb="50">50 KB</button>
+                  <button type="button" class="preset-chip active" data-kb="100">100 KB</button>
+                  <button type="button" class="preset-chip" data-kb="200">200 KB</button>
+                  <button type="button" class="preset-chip" data-kb="500">500 KB</button>
+                </div>
+                <div class="field-row">
+                  <label class="sub-label" for="inputFrameTargetKB">目标上限 (KB)</label>
+                  <div class="field-control inline-group">
+                    <input id="inputFrameTargetKB" type="number" min="5" max="10240" step="10" class="input-number wide" value="100" />
+                    <span class="sub-label">KB（保 1x 原尺寸）</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div id="formDivider" class="divider"></div>
 
         <!-- ====== Shared Global Controls ====== -->

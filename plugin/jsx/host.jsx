@@ -234,9 +234,10 @@ var AlphaMP4Host = (function () {
   }
 
   /**
-   * Pick the best built-in Alpha Output Module template across English & Chinese AE versions.
-   * AE 2023+ ships with "High Quality with Alpha" / "带 Alpha 的高质量" (Apple ProRes 4444).
-   * AE 2019-2022 ships with "Lossless with Alpha" / "带 Alpha 的无损".
+   * Pick all candidate built-in Alpha Output Module templates sorted by priority
+   * across English & Chinese AE versions.
+   * AE 2023+ ships with "High Quality with Alpha" / "具有 Alpha 的高品质" / "带 Alpha 的高质量" (Apple ProRes 4444).
+   * AE 2019-2022 ships with "Lossless with Alpha" / "使用 Alpha 无损耗" / "带 Alpha 的无损".
    */
   function pickBestAlphaTemplate(om) {
     var templates = om.templates || [];
@@ -249,11 +250,11 @@ var AlphaMP4Host = (function () {
 
     var rules = [
       // Priority 1: Built-in High Quality with Alpha (ProRes 4444, super fast & Straight Alpha)
-      /high\s*quality.*alpha|alpha.*high\s*quality|高质量.*alpha|alpha.*高质量/i,
-      // Priority 2: Built-in Lossless with Alpha (Animation / ProRes 4444)
-      /lossless.*alpha|alpha.*lossless|无损.*alpha|alpha.*无损/i,
-      // Priority 3: ProRes 4444 templates
+      /high\s*quality.*alpha|alpha.*high\s*quality|(高质量|高品质).*alpha|alpha.*(高质量|高品质)/i,
+      // Priority 2: ProRes 4444 templates
       /prores\s*4444/i,
+      // Priority 3: Built-in Lossless with Alpha (Animation / ProRes 4444)
+      /lossless.*alpha|alpha.*lossless|(无损|无损耗).*alpha|alpha.*(无损|无损耗)/i,
       // Priority 4: PNG Sequence with Alpha
       /png.*alpha|alpha.*png/i,
       // Priority 5: TIFF Sequence with Alpha
@@ -262,29 +263,39 @@ var AlphaMP4Host = (function () {
       /alpha/i
     ];
 
+    var candidates = [];
+    var seen = {};
+
     for (var r = 0; r < rules.length; r++) {
       for (var j = 0; j < visible.length; j++) {
         var tName = visible[j];
+        if (seen[tName]) continue;
         // Skip "Alpha Only" templates that omit RGB
         if (/alpha\s*only|仅\s*alpha/i.test(tName)) continue;
         if (rules[r].test(tName)) {
-          return { found: true, name: tName, allVisible: visible };
+          seen[tName] = true;
+          candidates.push(tName);
         }
       }
     }
 
-    return { found: false, name: '', allVisible: visible };
+    return {
+      found: candidates.length > 0,
+      name: candidates.length > 0 ? candidates[0] : '',
+      candidates: candidates,
+      allVisible: visible
+    };
   }
 
   function enforceStraightAlphaAndAudio(om, includeAudio) {
     // Enforce RGB + Alpha channels & Straight (Unmatted) color to avoid dark halos
-    trySetAnyKeyVal(om, ['Channels', '通道'], ['RGB + Alpha']);
+    trySetAnyKeyVal(om, ['Channels', '通道'], ['RGB + Alpha', 'RGB+Alpha']);
     trySetAnyKeyVal(
       om,
       ['Color', '颜色'],
       ['Straight (Unmatted)', '直通(无杂边)', '直接(无杂边)', '直通（无杂边）', '直接（无杂边）']
     );
-    trySetAnyKeyVal(om, ['Depth', '深度'], ['Millions of Colors+', '数百万种颜色+']);
+    trySetAnyKeyVal(om, ['Depth', '深度'], ['Millions of Colors+', '数百万种颜色+', '百万种颜色+']);
 
     if (includeAudio) {
       trySetAnyKeyVal(
@@ -302,25 +313,29 @@ var AlphaMP4Host = (function () {
   }
 
   function configureAlphaOutputModule(om, includeAudio) {
-    // Strategy 1: Apply built-in Alpha Output Module template (most reliable across all AE locales!)
+    // Strategy 1: Try all candidate Alpha Output Module templates in priority order
     var pick = pickBestAlphaTemplate(om);
-    if (pick.found) {
+    var errors = [];
+    var candidates = pick.candidates || (pick.found ? [pick.name] : []);
+
+    for (var c = 0; c < candidates.length; c++) {
+      var tplName = candidates[c];
       try {
-        om.applyTemplate(pick.name);
+        om.applyTemplate(tplName);
         enforceStraightAlphaAndAudio(om, includeAudio);
         var cur = getOmSettingsSafe(om);
         var fmtStr = readFormatString(cur);
-        var info = detectFormatInfo(fmtStr, pick.name);
+        var info = detectFormatInfo(fmtStr, tplName);
         return {
           ok: true,
           strategy: 'template',
-          templateName: pick.name,
+          templateName: tplName,
           formatStr: fmtStr,
           mode: info.mode,
           ext: info.ext
         };
       } catch (tplErr) {
-        // Fall through to Strategy 2
+        errors.push(tplName + ': ' + tplErr.toString());
       }
     }
 
@@ -328,7 +343,7 @@ var AlphaMP4Host = (function () {
     var formatOk = trySetAnyKeyVal(
       om,
       ['Format', '格式'],
-      ['PNG Sequence', 'PNG 序列', 'PNG序列', 'QuickTime', 'TIFF Sequence', 'TIFF 序列']
+      ['PNG Sequence', 'PNG 序列', 'PNG序列', 'QuickTime', 'TIFF Sequence', 'TIFF 序列', 'TIFF序列']
     );
 
     if (formatOk) {
@@ -349,6 +364,8 @@ var AlphaMP4Host = (function () {
     return {
       ok: false,
       templates: pick.allVisible,
+      triedCandidates: candidates,
+      errors: errors,
       currentSettings: getOmSettingsSafe(om)
     };
   }
@@ -365,27 +382,32 @@ var AlphaMP4Host = (function () {
       return compFps;
     }
 
+    var attempts = [
+      { "Use comp's frame rate": false, 'Frame Rate': targetFps },
+      { 'Frame Rate': targetFps },
+      { '使用合成的帧速率': false, '帧速率': targetFps },
+      { '帧速率': targetFps }
+    ];
+
     var applied = false;
-    try {
-      rqItem.setSettings({
-        "Use comp's frame rate": false,
-        'Frame Rate': targetFps
-      });
-      applied = true;
-    } catch (e1) {
+    for (var i = 0; i < attempts.length; i++) {
       try {
-        rqItem.setSettings({ 'Frame Rate': targetFps });
+        rqItem.setSettings(attempts[i]);
         applied = true;
-      } catch (e2) {
-        applied = false;
-      }
+        break;
+      } catch (e) {}
     }
 
     if (applied) {
       try {
         var cur = rqItem.getSettings(GetSettingsFormat.NUMBER_SETTABLE);
-        if (cur && cur['Frame Rate'] && cur['Frame Rate'] > 0) {
-          return Number(cur['Frame Rate']);
+        if (cur) {
+          if (cur['Frame Rate'] && cur['Frame Rate'] > 0) {
+            return Number(cur['Frame Rate']);
+          }
+          if (cur['帧速率'] && cur['帧速率'] > 0) {
+            return Number(cur['帧速率']);
+          }
         }
       } catch (e3) {}
       return targetFps;
@@ -451,10 +473,13 @@ var AlphaMP4Host = (function () {
       var cfg = configureAlphaOutputModule(omMain, wantAudio);
       if (!cfg.ok) {
         var tplList = cfg.templates && cfg.templates.length ? cfg.templates.join(', ') : '(无)';
+        var detailErr = cfg.errors && cfg.errors.length ? ' 模板应用失败详情: [' + cfg.errors.join(' | ') + ']。' : '';
         throw new Error(
-          '无法配置带 Alpha 通道的输出模块。当前可用模板: [' +
+          '无法配置带 Alpha 通道的输出模块。' +
+            detailErr +
+            ' 当前可用模板: [' +
             tplList +
-            ']。请在 AE「编辑 -> 模板 -> 输出模块」中确保存在带 Alpha 的模板（如 High Quality with Alpha / 高质量（带 Alpha））。'
+            ']。请在 AE「编辑 -> 模板 -> 输出模块」中确保存在带 Alpha 的模板（如 High Quality with Alpha / 具有 Alpha 的高品质）。'
         );
       }
 
@@ -600,17 +625,20 @@ var AlphaMP4Host = (function () {
       if (typeof comp.saveFrameToPng === 'function') {
         try {
           comp.saveFrameToPng(targetTime, outFile);
-          // Poll briefly because saveFrameToPng writes asynchronously in newer AE builds
+          // Poll briefly because saveFrameToPng writes asynchronously in newer AE builds.
+          // Re-instantiate File each tick so ExtendScript never returns stale cached length.
           var waited = 0;
           var lastLen = -1;
           var stableTicks = 0;
+          var latestProbe = outFile;
           while (waited < 6000) {
-            if (outFile.exists && outFile.length > 0) {
-              if (outFile.length === lastLen) {
+            latestProbe = new File(opts.outputPath);
+            if (latestProbe.exists && latestProbe.length > 0) {
+              if (latestProbe.length === lastLen) {
                 stableTicks++;
                 if (stableTicks >= 2) break;
               } else {
-                lastLen = outFile.length;
+                lastLen = latestProbe.length;
                 stableTicks = 0;
               }
             }
@@ -618,11 +646,11 @@ var AlphaMP4Host = (function () {
             waited += 50;
           }
 
-          if (outFile.exists && outFile.length > 0) {
+          if (latestProbe.exists && latestProbe.length > 0) {
             return JSONUtil.stringify({
               ok: true,
               strategy: 'saveFrameToPng',
-              outputPath: outFile.fsName,
+              outputPath: latestProbe.fsName,
               compId: comp.id,
               compName: comp.name,
               width: comp.width,
@@ -746,10 +774,17 @@ var AlphaMP4Host = (function () {
       var om = null;
 
       try {
-        if (rq.numItems > 0) {
-          om = rq.item(1).outputModule(1);
-        } else {
-          // Find any CompItem in project to probe OutputModule templates safely without rendering
+        // Prefer an existing QUEUED item (editable); otherwise add a temporary probe item safely
+        for (var q = 1; q <= rq.numItems; q++) {
+          try {
+            if (rq.item(q).status === RQItemStatus.QUEUED) {
+              om = rq.item(q).outputModule(1);
+              break;
+            }
+          } catch (qErr) {}
+        }
+
+        if (!om) {
           var probeComp = null;
           if (app.project.activeItem && app.project.activeItem instanceof CompItem) {
             probeComp = app.project.activeItem;
@@ -771,6 +806,7 @@ var AlphaMP4Host = (function () {
           var pick = pickBestAlphaTemplate(om);
           res.hasAlphaTemplate = pick.found;
           res.matchedTemplate = pick.name || '';
+          res.candidateTemplates = pick.candidates || [];
           res.templateCount = pick.allVisible ? pick.allVisible.length : 0;
         } else {
           res.status = 'no-comp';
@@ -793,6 +829,8 @@ var AlphaMP4Host = (function () {
   return {
     getContext: getContext,
     checkEnvironment: checkEnvironment,
+    pickBestAlphaTemplate: pickBestAlphaTemplate,
+    configureAlphaOutputModule: configureAlphaOutputModule,
     renderCompToTemp: renderCompToTemp,
     // Keep backwards-compatible alias
     renderCompToPngSequence: renderCompToTemp,
